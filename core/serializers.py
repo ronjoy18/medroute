@@ -10,8 +10,7 @@ from .models import (
     ReferralLedger,
     CareGiverProfile,
     CompanionshipScheduler,
-
-    
+    AssessmentForm,
     CareRequest
 )
 from phonenumber_field.serializerfields import PhoneNumberField 
@@ -33,7 +32,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     pending_caregiver_name = serializers.CharField(write_only = True, required= False, allow_blank = True)
     pending_doctor_email = serializers.CharField(write_only = True, required= False, allow_blank = True)
     caregiver_id =serializers.UUIDField(write_only=True, required=False, allow_null=True)
-    phone_number = PhoneNumberField(region= "KE", required= True)
+    phone_number = PhoneNumberField(region= "KE", required= True,)
     
     class Meta:
         model = User
@@ -158,6 +157,7 @@ class OrderSerializer(serializers.ModelSerializer):
         model = Order
         fields = [
             "id",
+            "assessment",
             "order_type",
             "patient",
             "patient_name",
@@ -168,13 +168,16 @@ class OrderSerializer(serializers.ModelSerializer):
             "custom_test_names",
             "status",
             "total_cost",
+            "expiry",
             "is_paid",
             "clinical_notes",
             "attached_report_pdf",
             "created_at",
             "updated_at",
+            "expiry_date",
         ]
         read_only_fields = [
+            "assessment"
             "id",
             "status",
             "total_cost",
@@ -182,6 +185,8 @@ class OrderSerializer(serializers.ModelSerializer):
             "attached_report_pdf",
             "created_at",
             "updated_at",
+            "expiry",
+            "expiry_date"
         ]
 
 
@@ -296,7 +301,12 @@ class CareRequestSerializer(serializers.ModelSerializer):
     service_name = serializers.CharField(source="service.name", read_only=True)
     price = serializers.DecimalField(source="service.price", max_digits=10, decimal_places=2, read_only=True)
     notes = serializers.CharField(required=False, allow_blank=True, default="")
-
+    assessments = serializers.PrimaryKeyRelatedField(
+        queryset=AssessmentForm.objects.filter(is_active=True),
+        many=True,
+        required=False,
+        write_only=True
+    )
     class Meta:
         model = CareRequest
         fields = [
@@ -310,21 +320,37 @@ class CareRequestSerializer(serializers.ModelSerializer):
             "patient_email",
             "status",
             "created_at",
+            "assessments",
         ]
-        read_only_fields = ["patient_name", "patient_phone", "patient_email", "status"]
+        read_only_fields = ["patient_name", "patient_phone", "patient_email", "status", ]
 
     def create(self, validated_data):
+        assessments = validated_data.pop("assessments", [])
         request = self.context.get("request")
         user = request.user
         patient, _ = PatientProfile.objects.get_or_create(user=user)
 
-        care_request = CareRequest.objects.create(
+        care_req = CareRequest.objects.create(
             patient=patient,
             patient_name=user.get_full_name() or user.username,
-            patient_phone=user.phone_number if hasattr(user, "phone_number") else "",
+            patient_phone=getattr(user, "phone_number", ""),
             patient_email=user.email or "",
             **validated_data
         )
-        return care_request
+        if assessments:
+            care_req.assessments.set(assessments)
+        return care_req
 
+class AssesmwntFormSerializer:
+    tite = serializers.CharField(source= "assessment.title", required = True)
+    name = serializers.CharField(source= "assessment.name")
+
+    class Meta:
+        model = AssessmentForm
+        fields = [
+            "title"
+            "name"
+
+        ]
+        read_only_fields =["title"]
     

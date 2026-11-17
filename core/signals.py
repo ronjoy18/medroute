@@ -1,23 +1,34 @@
-from decimal import Decimal
-from django.db.models.signals import post_save, m2m_changed
-from django.dispatch import receiver
-from django.core.mail import send_mail
+import logging
 from django.conf import settings
 from django.contrib.auth import get_user_model
-
-from .models import (
-    Order,
-    CareRequest,
-    CompanionshipScheduler,
-    PatientProfile,
-    CareGiverProfile,
-    DoctorProfile,
-)
+from django.core.mail import send_mail
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+from django.utils import timezone
+from .models import Order, CareRequest, CompanionshipScheduler
 
 User = get_user_model()
-COMPANY_EMAIL = getattr(settings, "COMPANY_ALERT_EMAIL", getattr(settings, "DEFAULT_FROM_EMAIL", "admin@medroute.com"))
+COMPANY_EMAIL = getattr(settings, "COMPANY_ALERT_EMAIL", getattr(settings, "DEFAULT_FROM_EMAIL", "info@medrouterrands.com"))
+REF_URL = getattr(settings, "REF_URL", "https://medrouterrands.com").rstrip("/")
+logger = logging.getLogger(__name__)
+User = get_user_model()
+COMPANY_EMAIL = getattr(settings, "COMPANY_ALERT_EMAIL", getattr(settings, "DEFAULT_FROM_EMAIL", "info@medrouterrands.com"))
 REF_URL = getattr(settings, "REF_URL", "https://medrouterrands.com").rstrip("/")
 
+def safe_send_mail(subject, message, recipient_list, **kwargs):
+    valid_recipients = [e.strip() for e in recipient_list if e and "@" in str(e)]
+    if not valid_recipients:
+        return
+    try:
+        send_mail(
+            subject=subject,
+            message=message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=valid_recipients,
+            fail_silently=False,
+        )
+    except Exception as e:
+        logger.error(f"Mail delivery failed for '{subject}' to {valid_recipients}: {e}")
 
 # ==============================================================================
 # 1. USER ACCOUNT CREATION (Patient, Doctor, Caregiver)
@@ -77,12 +88,12 @@ def send_welcome_and_onboarding_emails(sender, instance, created, **kwargs):
             f"Medroute Support Team"
         )
 
-    send_mail(
+    safe_send_mail(
         subject=subject,
         message=body,
         from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=[instance.email],
-        fail_silently=True,
+        #fail_silently=True,
     )
 
 
@@ -111,7 +122,7 @@ def handle_care_request_notifications(sender, instance, created, **kwargs):
         f"Status: PENDING PHYSICAL FOLLOW-UP\n\n"
         f"Please contact this client promptly to confirm details."
     )
-    send_mail(
+    safe_send_mail(
         subject=company_subject,
         message=company_body,
         from_email=settings.DEFAULT_FROM_EMAIL,
@@ -132,7 +143,7 @@ def handle_care_request_notifications(sender, instance, created, **kwargs):
             f"Warm regards,\n"
             f"Medroute Errands Team"
         )
-        send_mail(
+        safe_send_mail(
             subject=patient_subject,
             message=patient_body,
             from_email=settings.DEFAULT_FROM_EMAIL,
@@ -172,12 +183,12 @@ def notify_on_schedule_creation(sender, instance, created, **kwargs):
         f"Window: {start_str} - {end_str}\n"
         f"Status: {instance.status}\n"
     )
-    send_mail(
+    safe_send_mail(
         subject=company_subject,
         message=company_body,
         from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=[COMPANY_EMAIL],
-        fail_silently=True,
+        #fail_silently=True,
     )
 
     # 3B. Inform Patient about the Booking
@@ -194,12 +205,12 @@ def notify_on_schedule_creation(sender, instance, created, **kwargs):
             f"{REF_URL}/dashboard/\n\n"
             f"Medroute Scheduling Desk"
         )
-        send_mail(
+        safe_send_mail(
             subject=patient_subject,
             message=patient_body,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[patient_user.email],
-            fail_silently=True,
+            #fail_silently=True,
         )
 
     # 3C. Inform Scheduled Caregiver
@@ -217,12 +228,12 @@ def notify_on_schedule_creation(sender, instance, created, **kwargs):
             f"{REF_URL}/dashboard/\n\n"
             f"Medroute Operations Desk"
         )
-        send_mail(
+        safe_send_mail(
             subject=caregiver_subject,
             message=caregiver_body,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[caregiver_user.email],
-            fail_silently=True,
+            #fail_silently=True,
         )
 
 
@@ -231,31 +242,24 @@ def notify_on_schedule_creation(sender, instance, created, **kwargs):
 # ==============================================================================
 @receiver(post_save, sender=Order)
 def notify_company_and_parties_on_payment(sender, instance, created, **kwargs):
-    # Only fire once when payment is marked settled
     if instance.is_paid and not getattr(instance, "_payment_alert_sent", False):
         patient_user = instance.patient.user if instance.patient else None
         patient_name = patient_user.get_full_name() or patient_user.username if patient_user else "N/A"
 
-        # 4A. Inform Company of Payment
-        company_subject = f"[PAYMENT RECEIVED] Ksh {instance.total_cost} - Order #{str(instance.id)[:8]}"
         company_body = (
             f"Payment has been settled.\n\n"
-            f"Order Code: {instance.id}\n"
+            f"Order Code: #{str(instance.id)[:8]}\n"
             f"Patient: {patient_name} ({getattr(patient_user, 'email', 'N/A')})\n"
             f"Amount Paid: Ksh {instance.total_cost}\n"
             f"Status: SETTLED / ACTIVE\n"
         )
-        send_mail(
-            subject=company_subject,
-            message=company_body,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[COMPANY_EMAIL],
-            fail_silently=True,
+        safe_send_mail(
+            f"[PAYMENT RECEIVED] Ksh {instance.total_cost} - Order #{str(instance.id)[:8]}",
+            company_body,
+            [COMPANY_EMAIL]
         )
 
-        # 4B. Inform Patient of Receipt
         if patient_user and patient_user.email:
-            patient_subject = f"[Receipt] Payment Received - Order #{str(instance.id)[:8]}"
             patient_body = (
                 f"Dear {patient_name},\n\n"
                 f"We received your payment of Ksh {instance.total_cost} for Order #{str(instance.id)[:8]}.\n\n"
@@ -263,12 +267,28 @@ def notify_company_and_parties_on_payment(sender, instance, created, **kwargs):
                 f"{REF_URL}/dashboard/\n\n"
                 f"Medroute Accounts Team"
             )
-            send_mail(
-                subject=patient_subject,
-                message=patient_body,
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[patient_user.email],
-                fail_silently=True,
+            safe_send_mail(
+                f"[Receipt] Payment Received - Order #{str(instance.id)[:8]}",
+                patient_body,
+                [patient_user.email]
             )
 
         instance._payment_alert_sent = True
+
+@receiver(post_save, sender=Order)
+def check_order_expiry(sender, instance, created, **kwargs):
+    # Only evaluate if order has an expiry record with a valid datetime
+    if not instance.expiry or not instance.expiry.end_date:
+        return
+
+    now = timezone.now()
+    days_left = (instance.expiry.end_date - now).days
+
+    # Alert if within 7 days of expiration
+    if 0 <= days_left <= 7:
+        safe_send_mail(
+            f"[EXPIRY REMINDER] Order #{str(instance.id)[:8]}",
+            f"Your order #{str(instance.id)[:8]} expires in {days_left} days on {instance.expiry.end_date.strftime('%Y-%m-%d')}.",
+            [COMPANY_EMAIL]
+        )
+           

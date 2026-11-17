@@ -2,12 +2,13 @@
 {% load static %}
 {% block content %}
 <div style="max-width: 480px; margin: 0 auto; background: #FFF; border: 1px solid var(--border-slate); border-radius: 8px; padding: 2rem;">
-  
+
   <div style="display: flex; border-bottom: 1px solid var(--border-slate); margin-bottom: 1.5rem;">
-    <button id="tab-login" class="clinical-btn" style="flex: 1; border-radius: 0; border-bottom: 2px solid var(--primary-deep);" onclick="toggleAuthMode('login')">Sign In</button>
-    <button id="tab-register" class="clinical-btn" style="flex: 1; border-radius: 0;" onclick="toggleAuthMode('register')">Register Account</button>
+    <button id="tab-login" type="button" class="clinical-btn" style="flex: 1; border-radius: 0; border-bottom: 2px solid var(--primary-deep);" onclick="toggleAuthMode('login')">Sign In</button>
+    <button id="tab-register" type="button" class="clinical-btn" style="flex: 1; border-radius: 0;" onclick="toggleAuthMode('register')">Register Account</button>
   </div>
 
+  <!-- Alert Feedback Box -->
   <div id="form-feedback" style="display: none; padding: 0.75rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.85rem;"></div>
 
   <!-- Sign In Form -->
@@ -21,20 +22,20 @@
       <input type="password" name="password" required style="width: 100%; padding: 0.65rem; border: 1px solid var(--border-slate); border-radius: 4px;">
     </div>
     <input type="hidden" name="portal" value="public">
-    <button type="submit" class="clinical-btn btn-primary" style="width: 100%;">Verify & Sign In</button>
+    <button type="submit" class="clinical-btn btn-primary" style="width: 100%;">Verify &amp; Sign In</button>
   </form>
 
-  <!-- Dynamic Registration Form -->
+  <!-- Step 1: Dynamic Registration Form -->
   <form id="registration-form" style="display: none;">
     <div style="margin-bottom: 0.75rem;">
       <label style="display: block; font-weight: 600; font-size: 0.85rem;">Identity Role</label>
       <select name="role" id="reg-role" style="width: 100%; padding: 0.65rem; border: 1px solid var(--border-slate); border-radius: 4px;" onchange="handleRoleFieldToggles(this.value)">
-        <option value="PATIENT">patient / Patient</option>
+        <option value="PATIENT">Patient / Client</option>
         <option value="DOCTOR">Licensed Doctor</option>
         <option value="CAREGIVER">Care Giver</option>
       </select>
     </div>
-    
+
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem;">
       <div>
         <label style="display: block; font-weight: 600; font-size: 0.85rem;">First Name</label>
@@ -53,12 +54,14 @@
 
     <div style="margin-bottom: 0.75rem;">
       <label style="display: block; font-weight: 600; font-size: 0.85rem;">Email Address</label>
-      <input type="email" name="email" required style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-slate); border-radius: 4px;">
+      <input type="email" name="email" id="reg-email" required style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-slate); border-radius: 4px;">
     </div>
+
     <div style="margin-bottom: 0.75rem;">
-      <label style="display: block; font-weight: 600; font-size: 0.85rem;">Phone Number</label>
-      <input type="tel" name="phone_number"required style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-slate); border-radius: 4px;">
+      <label style="display: block; font-weight: 600; font-size: 0.85rem;">Phone Number (e.g. 0712345678)</label>
+      <input type="tel" name="phone_number" required style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-slate); border-radius: 4px;">
     </div>
+
     <div id="doctor-spec-fields" style="display: none; margin-bottom: 0.75rem;">
       <label style="display: block; font-weight: 600; font-size: 0.85rem;">Medical License Number</label>
       <input type="text" name="license_number" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-slate); border-radius: 4px;">
@@ -73,13 +76,13 @@
     <div style="margin-bottom: 0.75rem;">
       <label style="display: block; font-weight: 600; font-size: 0.85rem;">Password</label>
       <input type="password" name="password" id="auth-password" required style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-slate); border-radius: 4px;">
-      
+
       <ul class="rule-tracker">
         <li id="rule-len" class="invalid">Minimum 8 characters</li>
         <li id="rule-up" class="invalid">Uppercase character</li>
         <li id="rule-low" class="invalid">Lowercase character</li>
         <li id="rule-num" class="invalid">Numeric digit</li>
-        <li id="rule-spc" class="invalid">Special character (!@#$%^&*)</li>
+        <li id="rule-spc" class="invalid">Special character (!@#$%^&amp;*)</li>
       </ul>
     </div>
 
@@ -87,32 +90,188 @@
       <label style="display: block; font-weight: 600; font-size: 0.85rem;">Confirm Password</label>
       <input type="password" name="password_confirmation" id="auth-password-confirm" required style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-slate); border-radius: 4px;">
     </div>
-<!-- Terms & Conditions Checkbox -->
-    <label class="custom-checkbox">
+
+    <!-- Terms & Conditions Checkbox (with required .checkbox-box + SVG) -->
+    <label class="custom-checkbox" for="agree-terms" style="margin-bottom: 1.25rem;">
       <input type="checkbox" name="terms" id="agree-terms" required>
       <span class="checkbox-box" aria-hidden="true">
-        <!--<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px; min-width: 12px; display: block;">
-    <polyline points="3.5 8.5 6.5 11.5 12.5 4.5"></polyline>
-    </svg>-->
+        <svg viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1.5 5.5 4.5 8.5 10.5 1.5"></polyline>
         </svg>
       </span>
-      <span class="checkbox-label">
-      I accept the <a href="{% url 'terms-of-use' %}">Terms of Service</a> and <a href="{% url 'privacy-policy' %}">Privacy Policy</a>.
+      <span class="checkbox-label" style="font-size: 0.85rem;">
+        I accept the <a href="{% url 'terms-of-use' %}" target="_blank">Terms of Service</a> and <a href="{% url 'privacy-policy' %}" target="_blank">Privacy Policy</a>.
       </span>
     </label>
-    <button type="submit" class="clinical-btn btn-teal" style="width: 100%;">Create Account</button>
+
+    <button type="submit" id="btn-send-otp" class="clinical-btn btn-teal" style="width: 100%;">Continue &amp; Verify Email</button>
   </form>
+
+  <!-- Step 2: Email OTP Verification Form -->
+  <form id="otp-verification-form" style="display: none;">
+    <p style="font-size: 0.9rem; color: #334155; margin-bottom: 1rem;">
+      We sent a 6-digit verification code to <strong id="otp-target-email"></strong>. Enter it below to activate your account.
+    </p>
+    <div style="margin-bottom: 1.25rem;">
+      <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.25rem;">6-Digit Verification Code</label>
+      <input type="text" id="otp-code-input" maxlength="6" pattern="\d{6}" placeholder="123456" required
+             style="width: 100%; padding: 0.75rem; font-size: 1.25rem; letter-spacing: 0.35rem; text-align: center; border: 1px solid var(--border-slate); border-radius: 4px;">
+    </div>
+
+    <button type="submit" id="btn-verify-otp" class="clinical-btn btn-primary" style="width: 100%; margin-bottom: 0.75rem;">
+      Verify Code &amp; Create Account
+    </button>
+
+    <!-- Resend OTP Button with Countdown -->
+    <button type="button" id="btn-resend-otp" onclick="resendOtpCode()" disabled
+            class="clinical-btn" style="width: 100%; margin-bottom: 0.75rem; background: #F1F5F9; color: #475569; border: 1px solid var(--border-slate); font-size: 0.85rem;">
+      Resend Code in 60s
+    </button>
+
+    <button type="button" onclick="cancelOtpStep()" class="clinical-btn" style="width: 100%; background: transparent; border: 1px solid var(--border-slate); font-size: 0.85rem;">
+      &larr; Edit Registration Details
+    </button>
+  </form>
+
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="/static/js/auth.js"></script>
 <script>
+  let otpCountdownInterval = null;
+
+  function startOtpCountdown(seconds = 60) {
+    const resendBtn = document.getElementById("btn-resend-otp");
+    if (!resendBtn) return;
+
+    if (otpCountdownInterval) {
+      clearInterval(otpCountdownInterval);
+    }
+
+    let remaining = seconds;
+    resendBtn.disabled = true;
+    resendBtn.style.opacity = "0.65";
+    resendBtn.style.cursor = "not-allowed";
+    resendBtn.textContent = `Resend Code in ${remaining}s`;
+
+    otpCountdownInterval = setInterval(() => {
+      remaining -= 1;
+      if (remaining > 0) {
+        resendBtn.textContent = `Resend Code in ${remaining}s`;
+      } else {
+        clearInterval(otpCountdownInterval);
+        otpCountdownInterval = null;
+        resendBtn.disabled = false;
+        resendBtn.style.opacity = "1";
+        resendBtn.style.cursor = "pointer";
+        resendBtn.textContent = "Resend Verification Code";
+      }
+    }, 1000);
+  }
+
+  async function resendOtpCode() {
+    if (!pendingRegistrationPayload) return;
+    clearErrors();
+
+    const resendBtn = document.getElementById("btn-resend-otp");
+    resendBtn.disabled = true;
+    resendBtn.textContent = "Sending new code...";
+
+    try {
+      const res = await fetch("/api/v1/auth/register/request-otp/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
+        body: JSON.stringify(pendingRegistrationPayload)
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById("otp-code-input").value = "";
+        showFeedback("A new 6-digit verification code has been sent to your email.", false);
+        startOtpCountdown(data.retry_after || 60);
+      } else if (res.status === 429) {
+        showFeedback(data.detail || "Please wait before requesting another code.", true);
+        startOtpCountdown(data.retry_after || 60);
+      } else {
+        showFeedback(data.detail || "Unable to resend verification code.", true);
+        resendBtn.disabled = false;
+        resendBtn.textContent = "Resend Verification Code";
+      }
+    } catch (err) {
+      showFeedback("Network error while resending OTP.", true);
+      resendBtn.disabled = false;
+      resendBtn.textContent = "Resend Verification Code";
+    }
+  }
+
+  let pendingRegistrationPayload = null;
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== "") {
+      const cookies = document.cookie.split(";");
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + "=")) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  // Live Password Strength Indicator
+  const pwdInput = document.getElementById("auth-password");
+  if (pwdInput) {
+    pwdInput.addEventListener("input", () => {
+      const val = pwdInput.value;
+      const rules = {
+        "rule-len": val.length >= 8,
+        "rule-up": /[A-Z]/.test(val),
+        "rule-low": /[a-z]/.test(val),
+        "rule-num": /\d/.test(val),
+        "rule-spc": /[!@#$%^&*(),.?":{}|<>]/.test(val),
+      };
+      for (const [id, passed] of Object.entries(rules)) {
+        const el = document.getElementById(id);
+        if (el) el.className = passed ? "valid" : "invalid";
+      }
+    });
+  }
+
+  function showFeedback(message, isError = true) {
+    const fb = document.getElementById("form-feedback");
+    fb.textContent = message;
+    fb.className = isError ? "feedback-error" : "feedback-success";
+    fb.style.display = "block";
+  }
+
+  function clearErrors() {
+    const fb = document.getElementById("form-feedback");
+    fb.style.display = "none";
+    document.querySelectorAll(".input-error").forEach(el => el.classList.remove("input-error"));
+  }
+
+  function highlightFieldErrors(errorObj, formElement) {
+    let messages = [];
+    for (const [field, errs] of Object.entries(errorObj)) {
+      const msgText = Array.isArray(errs) ? errs.join(" ") : errs;
+      messages.push(`${field.replace("_", " ").toUpperCase()}: ${msgText}`);
+      const inputEl = formElement.querySelector(`[name="${field}"]`);
+      if (inputEl) inputEl.classList.add("input-error");
+    }
+    showFeedback(messages.join(" | ") || "Please correct the highlighted errors.", true);
+  }
+
   function toggleAuthMode(mode) {
+    clearErrors();
     const loginForm = document.getElementById("login-form");
     const regForm = document.getElementById("registration-form");
+    const otpForm = document.getElementById("otp-verification-form");
     const tabLogin = document.getElementById("tab-login");
     const tabReg = document.getElementById("tab-register");
+
+    otpForm.style.display = "none";
 
     if (mode === "login") {
       loginForm.style.display = "block";
@@ -129,41 +288,138 @@
 
   function handleRoleFieldToggles(role) {
     document.getElementById("doctor-spec-fields").style.display = (role === "DOCTOR") ? "block" : "none";
-    document.getElementById("patient-referral-fields").style.display = (role === "PATIENT") ? "block" : "none";
-    document.getElementById("patient-referral-fields").style.display = (role === "CAREGIVER") ? "block" : "none";
+    document.getElementById("patient-referral-fields").style.display = (role === "PATIENT" || role === "CAREGIVER") ? "block" : "none";
   }
 
-  // Parse URL params for pre-selected role tabs
-  const params = new URLSearchParams(window.location.search);
-  if (params.get("mode") === "register") toggleAuthMode("register");
-  if (params.get("role") === "doctor") {
-    document.getElementById("reg-role").value = "DOCTOR";
-    handleRoleFieldToggles("DOCTOR");
-  }
-  if (params.get("role") === "caregiver") {
-    document.getElementById("reg-role").value = "CAREGIVER";
-    handleRoleFieldToggles("CAREGIVER");
-  }
+  // Handle URL parameters (?mode=register&role=doctor)
+  (function initFromQueryParams() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "register") {
+      toggleAuthMode("register");
+    }
+    const roleParam = (params.get("role") || "").toUpperCase();
+    if (["PATIENT", "DOCTOR", "CAREGIVER"].includes(roleParam)) {
+      const roleSelect = document.getElementById("reg-role");
+      roleSelect.value = roleParam;
+      handleRoleFieldToggles(roleParam);
+    }
+  })();
 
-  // Login handler
+  // Login Handler
   document.getElementById("login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const payload = Object.fromEntries(new FormData(e.target).entries());
+    clearErrors();
+    const form = e.target;
+    const payload = Object.fromEntries(new FormData(form).entries());
+
     const res = await fetch("/api/v1/auth/login/", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
       body: JSON.stringify(payload)
     });
+
     if (res.ok) {
       window.location.href = "/dashboard/";
     } else {
       const err = await res.json();
-      const fb = document.getElementById("form-feedback");
-      fb.textContent = err.detail || "Authentication sequence failed.";
-      fb.style.backgroundColor = "#FEE2E2";
-      fb.style.color = "var(--alert-red)";
-      fb.style.display = "block";
+      form.querySelectorAll("input").forEach(i => i.classList.add("input-error"));
+      showFeedback(err.detail || "Invalid username or password.", true);
     }
   });
+
+  // Step 1: Validate Registration & Request Email OTP
+  document.getElementById("registration-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearErrors();
+    const form = e.target;
+    const btn = document.getElementById("btn-send-otp");
+
+    if (!document.getElementById("agree-terms").checked) {
+      showFeedback("You must accept the Terms of Service and Privacy Policy to continue.", true);
+      return;
+    }
+
+    const payload = Object.fromEntries(new FormData(form).entries());
+
+    if (payload.password !== payload.password_confirmation) {
+      form.querySelector('[name="password_confirmation"]').classList.add("input-error");
+      showFeedback("Passwords do not match.", true);
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "Checking details & sending OTP...";
+
+    try {
+      const res = await fetch("/api/v1/auth/register/request-otp/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        pendingRegistrationPayload = payload;
+        document.getElementById("otp-target-email").textContent = payload.email;
+        form.style.display = "none";
+        document.getElementById("otp-verification-form").style.display = "block";
+        showFeedback("Verification code sent to your email.", false);
+        startOtpCountdown(data.retry_after || 60);
+      } else {
+        highlightFieldErrors(data, form);
+      }
+    } catch (err) {
+      showFeedback("Network error while requesting OTP.", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Continue & Verify Email";
+    }
+  });
+
+  // Step 2: Verify OTP & Finalize User Creation
+  document.getElementById("otp-verification-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearErrors();
+    const otpInput = document.getElementById("otp-code-input");
+    const btn = document.getElementById("btn-verify-otp");
+
+    btn.disabled = true;
+    btn.textContent = "Verifying...";
+
+    try {
+      const res = await fetch("/api/v1/auth/register/verify-otp/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
+        body: JSON.stringify({
+          ...pendingRegistrationPayload,
+          otp: otpInput.value.trim()
+        })
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        showFeedback("Account verified and created! Redirecting...", false);
+        setTimeout(() => { window.location.href = "/dashboard/"; }, 1000);
+      } else {
+        otpInput.classList.add("input-error");
+        showFeedback(data.detail || "Invalid or expired OTP code.", true);
+      }
+    } catch (err) {
+      showFeedback("Verification request failed.", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Verify Code & Create Account";
+    }
+  });
+
+  function cancelOtpStep() {
+    clearErrors();
+    if (otpCountdownInterval) {
+      clearInterval(otpCountdownInterval);
+      otpCountdownInterval = null;
+    }
+    document.getElementById("otp-verification-form").style.display = "none";
+    document.getElementById("registration-form").style.display = "block";
+  }
 </script>
 {% endblock %}

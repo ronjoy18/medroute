@@ -7,17 +7,17 @@
 {% block content %}
 <div class="card" style="margin-bottom: 1.5rem;">
   <h1 style="color: var(--primary-deep); margin-bottom: 0.5rem;">Caregiver Service Inquiry</h1>
-  <p style="color: #64748B;">Select a home-based care service package. Our clinical team will contact you directly to confirm schedule and assessment details.</p>
+  <p style="color: #64748B;">Select a home-based care package and check any applicable assessment criteria. Our clinical team will reach out with a personalized plan.</p>
 </div>
 
 <!-- Request Form Card -->
 <div class="card" style="margin-bottom: 2rem;">
-  <form id="care-request-form" style="display: flex; flex-direction: column; gap: 1.25rem;">
+  <form id="care-request-form" style="display: flex; flex-direction: column; gap: 1.5rem;">
     {% csrf_token %}
 
     <!-- 1. Search & Select Service -->
     <div>
-      <label style="font-size: 0.85rem; font-weight: 600; display: block; margin-bottom: 0.35rem;">Search Care Package *</label>
+      <label style="font-size: 0.85rem; font-weight: 600; display: block; margin-bottom: 0.35rem;">1. Select Care Package *</label>
       <div style="position: relative;">
         <input 
           type="text" 
@@ -31,31 +31,47 @@
       <div id="selected-service-badge" style="margin-top: 0.75rem; min-height: 32px;"></div>
     </div>
 
-    <!-- 2. Client / Care Notes -->
+    <!-- 2. Dynamic Embedded Assessment Form -->
     <div>
-      <label style="font-size: 0.85rem; font-weight: 600; display: block; margin-bottom: 0.35rem;">Preliminary Care Requirements or Notes (Optional)</label>
+      <label style="font-size: 0.85rem; font-weight: 600; display: block; margin-bottom: 0.25rem;">2. Client Assessment & Condition Requirements</label>
+      <p style="font-size: 0.8rem; color: #64748B; margin-top: 0; margin-bottom: 0.75rem;">Check all that apply. Rates will adjust to your selected conditions.</p>
+      
+      <div id="assessments-loading" style="color: #64748B; font-size: 0.85rem;">Loading clinical assessment options...</div>
+      <div id="assessments-container" style="display: flex; flex-direction: column; gap: 1.25rem;"></div>
+    </div>
+
+    <!-- 3. Notes -->
+    <div>
+      <label style="font-size: 0.85rem; font-weight: 600; display: block; margin-bottom: 0.35rem;">3. Special Instructions or Notes (Optional)</label>
       <textarea 
         id="additional-notes" 
         rows="3" 
-        placeholder="Provide any initial client background, preferred schedules, or special requirements..." 
+        placeholder="Provide client background, preferred schedules, or special requirements..." 
         style="width: 100%; padding: 0.65rem; border: 1px solid var(--border-slate); border-radius: 6px; font-family: inherit; font-size: 0.9rem;"
       ></textarea>
     </div>
 
+    <!-- 4. Pricing Summary Box -->
+    <div style="background: #F8FAFC; border: 1px solid var(--border-slate); border-radius: 6px; padding: 1rem 1.25rem;">
+      <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: #475569; margin-bottom: 0.35rem;">
+        <span>Package Base Price:</span>
+        <span id="base-price-display">Ksh 0.00</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: #475569; margin-bottom: 0.5rem;">
+        <span>Assessment Add-ons:</span>
+        <span id="assessment-price-display">Ksh 0.00</span>
+      </div>
+      <div style="border-top: 1px dashed #CBD5E1; padding-top: 0.5rem; display: flex; justify-content: space-between; font-weight: 700; color: var(--primary-deep); font-size: 1.05rem;">
+        <span>Estimated Total:</span>
+        <span id="total-price-display">Ksh 0.00</span>
+      </div>
+    </div>
+
     <!-- Submit Button -->
     <button type="submit" id="submit-request-btn" class="clinical-btn btn-primary" style="width: 100%; padding: 0.85rem; font-size: 1rem; font-weight: 600;">
-      Submit Inquiry
+      Submit Inquiry &amp; Book Evaluation
     </button>
   </form>
-</div>
-
-<!-- Scope of Care Card -->
-<div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid var(--secondary-teal);">
-  <span class="badge" style="width: fit-content; margin-bottom: 0.5rem;">MONTHLY HOME CARE</span>
-  <h2 style="color: var(--primary-deep); margin-bottom: 0.5rem; font-size: 1.4rem;">Your Loved One Deserves Quality Care. You Deserve Peace of Mind.</h2>
-  <p style="font-size: 0.95rem; color: #475569; line-height: 1.6;">
-    Caring for a loved one with chronic health needs, mobility limitations, or recovery care requires dedicated support. Submit an inquiry above and our care coordination staff will reach out to conduct a tailored intake review.
-  </p>
 </div>
 {% endblock %}
 
@@ -63,23 +79,19 @@
 <script>
   function getCsrfToken() {
     const csrfInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
-    if (csrfInput && csrfInput.value) {
-      return csrfInput.value;
-    }
-    const name = "csrftoken=";
-    const decodedCookie = decodeURIComponent(document.cookie);
-    const ca = decodedCookie.split(';');
-    for (let i = 0; i < ca.length; i++) {
-      let c = ca[i].trim();
-      if (c.indexOf(name) === 0) {
-        return c.substring(name.length, c.length);
-      }
+    if (csrfInput && csrfInput.value) return csrfInput.value;
+    const cookies = document.cookie.split(";");
+    for (let c of cookies) {
+      c = c.trim();
+      if (c.startsWith("csrftoken=")) return decodeURIComponent(c.substring(10));
     }
     return "{{ csrf_token }}";
   }
 
   let catalog = [];
   let selectedService = null;
+  let assessmentCatalog = [];
+  let selectedAssessments = new Map(); // id -> { name, price }
 
   document.addEventListener("DOMContentLoaded", async () => {
     const searchInput = document.getElementById("service-search-input");
@@ -88,47 +100,132 @@
     const requestForm = document.getElementById("care-request-form");
     const submitBtn = document.getElementById("submit-request-btn");
 
-    // 1. Fetch available services from catalog API
+    // 1. Fetch Companionship Services Only
     try {
-      const res = await fetch("/api/v1/catalog/");
-      if (res.ok) {
-        catalog = await res.json();
-      }
+      const res = await fetch("/api/v1/catalog/?type=COMPANIONSHIP");
+      if (res.ok) catalog = await res.json();
     } catch (e) {
-      console.error("Could not load services catalog:", e);
+      console.error("Could not load catalog:", e);
     }
 
-    // 2. Search Autocomplete
+    // 2. Fetch Assessment Titles & Forms
+    try {
+      const aRes = await fetch("/api/v1/assessment-catalog/");
+      const loadingEl = document.getElementById("assessments-loading");
+      if (aRes.ok) {
+        assessmentCatalog = await aRes.json();
+        if (loadingEl) loadingEl.style.display = "none";
+        renderAssessmentForm();
+      } else {
+        if (loadingEl) loadingEl.textContent = "No specific assessment forms registered.";
+      }
+    } catch (e) {
+      console.error("Could not load assessment forms:", e);
+      const loadingEl = document.getElementById("assessments-loading");
+      if (loadingEl) loadingEl.textContent = "Failed to load clinical assessment forms.";
+    }
+
+    // 3. Render Dynamic Assessment Checkbox Groups
+    function renderAssessmentForm() {
+      const container = document.getElementById("assessments-container");
+      if (!container) return;
+      container.innerHTML = "";
+
+      assessmentCatalog.forEach(group => {
+        const fieldset = document.createElement("div");
+        fieldset.style.background = "#F8FAFC";
+        fieldset.style.border = "1px solid #E2E8F0";
+        fieldset.style.borderRadius = "6px";
+        fieldset.style.padding = "0.85rem 1rem";
+
+        const titleHeader = document.createElement("h4");
+        titleHeader.style.margin = "0 0 0.6rem 0";
+        titleHeader.style.color = "var(--primary-deep)";
+        titleHeader.style.fontSize = "0.9rem";
+        titleHeader.textContent = group.title;
+        fieldset.appendChild(titleHeader);
+
+        const listDiv = document.createElement("div");
+        listDiv.style.display = "grid";
+        listDiv.style.gridTemplateColumns = "repeat(auto-fit, minmax(240px, 1fr))";
+        listDiv.style.gap = "0.5rem";
+
+        group.conditions.forEach(c => {
+          const label = document.createElement("label");
+          label.style.display = "flex";
+          label.style.alignItems = "center";
+          label.style.gap = "8px";
+          label.style.fontSize = "0.85rem";
+          label.style.color = "#334155";
+          label.style.cursor = "pointer";
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.value = c.id;
+          cb.dataset.price = c.price;
+          cb.dataset.name = c.name;
+
+          cb.addEventListener("change", (e) => {
+            if (e.target.checked) {
+              selectedAssessments.set(c.id, { name: c.name, price: parseFloat(c.price || 0) });
+            } else {
+              selectedAssessments.delete(c.id);
+            }
+            updateCostSummary();
+          });
+
+          const spanText = document.createElement("span");
+          const extraPrice = parseFloat(c.price || 0);
+          spanText.innerHTML = `${c.name} ${extraPrice > 0 ? `<b style="color: var(--secondary-teal); font-size: 0.75rem;">(+)</b>` : ''}`;
+
+          label.appendChild(cb);
+          label.appendChild(spanText);
+          listDiv.appendChild(label);
+        });
+
+        fieldset.appendChild(listDiv);
+        container.appendChild(fieldset);
+      });
+    }
+
+    // 4. Update Cost Breakdown
+    function updateCostSummary() {
+      const base = selectedService ? parseFloat(selectedService.price || 0) : 0;
+      let addonTotal = 0;
+      selectedAssessments.forEach(item => { addonTotal += item.price; });
+      const grandTotal = base + addonTotal;
+
+      document.getElementById("base-price-display").textContent = `Ksh ${base.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+      document.getElementById("assessment-price-display").textContent = `Ksh ${addonTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+      document.getElementById("total-price-display").textContent = `Ksh ${grandTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+    }
+
+    // 5. Search Autocomplete
     searchInput.addEventListener("input", () => {
-      const query = searchInput.value.toLowerCase().trim();
-      if (!query) {
+      const q = searchInput.value.toLowerCase().trim();
+      if (!q) {
         resultsBox.style.display = "none";
         resultsBox.innerHTML = "";
         return;
       }
-
-      const filtered = catalog.filter(item => (item.name || "").toLowerCase().includes(query));
+      const filtered = catalog.filter(i => (i.name || "").toLowerCase().includes(q));
       resultsBox.innerHTML = "";
-
       if (filtered.length === 0) {
         resultsBox.innerHTML = "<div style='padding: 10px; font-size: 0.85rem; color: #64748B;'>No matching services found.</div>";
       } else {
         filtered.forEach(item => {
           const div = document.createElement("div");
-          div.style.padding = "10px";
+          div.style.padding = "8px 12px";
           div.style.cursor = "pointer";
           div.style.borderBottom = "1px solid #F1F5F9";
-          div.style.fontSize = "0.9rem";
-          div.innerHTML = `<strong>${item.name}</strong>`;
-          if (item.price) {
-            div.innerHTML += ` - <span style="color: var(--secondary-teal); font-weight: 600;">Ksh ${item.price}</span>`;
-          }
-
+          div.style.fontSize = "0.85rem";
+          div.innerHTML = `<strong>${item.name}</strong> - <span style="color: var(--secondary-teal); font-weight: 600;">Ksh ${parseFloat(item.price).toLocaleString()}</span>`;
           div.addEventListener("click", () => {
             selectedService = item;
             renderBadge();
             resultsBox.style.display = "none";
             searchInput.value = "";
+            updateCostSummary();
           });
           resultsBox.appendChild(div);
         });
@@ -149,7 +246,7 @@
       }
       badgeBox.innerHTML = `
         <div style="background: #E0F2FE; color: var(--primary-deep); font-size: 0.85rem; padding: 6px 12px; border-radius: 6px; display: inline-flex; align-items: center; gap: 8px;">
-          <span>Selected Package: <strong>${selectedService.name}</strong></span>
+          <span>Selected: <strong>${selectedService.name}</strong> (Ksh ${parseFloat(selectedService.price).toLocaleString()})</span>
           <b style="cursor: pointer; color: #EF4444;" onclick="clearSelected()">&times;</b>
         </div>
       `;
@@ -158,21 +255,21 @@
     window.clearSelected = function() {
       selectedService = null;
       renderBadge();
+      updateCostSummary();
     };
 
-    // 3. Clean Submission & Immediate Redirect to {% url 'info-page' %}
+    // 6. Submit Form
     requestForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-
       if (!selectedService) {
-        alert("Please search and select a service package first.");
+        alert("Please select a care package before submitting.");
         return;
       }
 
-      const notes = document.getElementById("additional-notes").value.trim();
-
       submitBtn.disabled = true;
-      submitBtn.textContent = "Submitting Request...";
+      submitBtn.textContent = "Submitting Inquiry...";
+
+      const assessmentIds = Array.from(selectedAssessments.keys());
 
       try {
         const response = await fetch("/api/v1/care-connect/", {
@@ -183,7 +280,8 @@
           },
           body: JSON.stringify({
             service_id: selectedService.id,
-            notes: notes
+            assessments: assessmentIds,
+            notes: document.getElementById("additional-notes").value.trim()
           })
         });
 
@@ -193,19 +291,17 @@
         }
 
         const data = await response.json();
-
         if (response.ok) {
-          // Direct navigation to info page using url name
           window.location.assign("{% url 'info-page' %}");
         } else {
           alert("Submission could not be completed: " + (data.detail || JSON.stringify(data)));
           submitBtn.disabled = false;
-          submitBtn.textContent = "Submit Inquiry";
+          submitBtn.textContent = "Submit Inquiry & Book Evaluation";
         }
       } catch (err) {
-        alert("Network communication error. Please try again.");
+        alert("Communication error. Please check your network and retry.");
         submitBtn.disabled = false;
-        submitBtn.textContent = "Submit Inquiry";
+        submitBtn.textContent = "Submit Inquiry & Book Evaluation";
       }
     });
   });

@@ -284,20 +284,22 @@
       orders.forEach(o => {
         const catalogNames = (o.services_detail || []).map(s => s.name).join(", ");
         const allItems = [catalogNames, o.custom_test_names, o.services_name].filter(Boolean).join(" | ");
+        const shortId = String(o.id).substring(0, 8);
+        const isCompleted = o.is_paid || o.status === "COMPLETED";
 
         if (billTbody) {
           billTbody.innerHTML += `
             <tr>
-              <td><code>#${o.id.substring(0, 8)}</code></td>
+              <td><code>#${shortId}</code></td>
               <td style="font-size: 0.85rem; max-width: 250px;">${allItems || 'Errand / Companionship Service'}</td>
               <td><strong>Ksh ${o.total_cost}</strong></td>
               <td>
-                ${o.is_paid 
-                  ? `<span style="padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; color: #166534; background: #DCFCE7; border: 1px solid #86EFAC;">Completed</span>`
-                  : `<span style="padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; color: #991B1B; background: #FEE2E2; border: 1px solid #FCA5A5;">Pending</span>`}
+                ${isCompleted
+                  ? `<span style="padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; color: #166534; background: #DCFCE7; border: 1px solid #86EFAC;">${o.status || 'Completed'}</span>`
+                  : `<span style="padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; color: #991B1B; background: #FEE2E2; border: 1px solid #FCA5A5;">${o.status || 'Pending'}</span>`}
               </td>
               <td style="display: flex; gap: 6px; align-items: center;">
-                ${!o.is_paid 
+                ${!o.is_paid
                   ? `<a href="/orders/${o.id}/pay/" class="clinical-btn btn-teal" style="padding: 4px 8px; font-size: 0.75rem;">Pay now</a>`
                   : `<span style="color: #166534; font-size: 0.8rem; font-weight: 700;">✓ Settled</span>`}
               </td>
@@ -306,7 +308,7 @@
         }
       });
     } catch (e) {
-      console.error(e);
+      console.error("Failed to load patient orders:", e);
     }
   }
 
@@ -402,12 +404,12 @@
     const resultsBox = document.getElementById("patient-search-results");
 
     try {
-      const catRes = await fetch("/api/v1/catalog/");
+      const catRes = await fetch("/api/v1/catalog/?type=LAB_TEST");
       if (catRes.ok) {
         catalog = await catRes.json();
       }
     } catch (e) {
-      console.error("Could not load catalog for booking:", e);
+      console.error("Could not load lab catalog for booking:", e);
     }
 
     if (searchInput && resultsBox) {

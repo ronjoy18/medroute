@@ -18,7 +18,7 @@ urlpatterns = [
 
     path("api/v1/catalog/", views.PublicCatalogAPIView.as_view(), name="api-catalog"),
     path("api/v1/doctor/onboard-patient/", views.DoctorOnboardPatientAPIView.as_view(), name="api-doctor-onboard"),
-   
+    path("api/v1/assessment-catalog/", views.AssessmentCatalogAPIView.as_view(), name="assessment-catalog"),
     path("api/v1/orders/", views.OrderListCreateAPIView.as_view(), name="api-orders"),
     path("api/v1/orders/<uuid:order_id>/download-report/", views.SecureDocumentDownloadView.as_view(), name="api-download-report"),
     path("api/v1/doctor/my-patients/", views.DoctorMyPatientsAPIView.as_view(), name="api-doctor-my-patients"),
@@ -45,5 +45,8 @@ urlpatterns = [
     path("api/v1/mpesa/callback/", views.MpesaCallbackWebhookView.as_view(), name="mpesa-callback"),
     path("orders/<uuid:order_id>/pay/", views.payment_checkout_view, name="order-checkout-page"),
     path("FAQ/", views.faq_view, name='FAQ'),
+    path("blogs/", views.blogs_view, name= 'blogs'),
+    path("api/v1/auth/register/request-otp/", views.request_registration_otp, name='request-otp'),
+    path("api/v1/auth/register/verify-otp/", views.verify_registration_otp, name='verify-otp'),
 ]
 

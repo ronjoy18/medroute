@@ -12,8 +12,14 @@ from .models import (
     ReferralLedger,
     GlobalDoctorInquiry,
     CareGiverProfile,
-    CareRequest
+    CareRequest,
+    Expiry,
+    AssessmentForm,
+    AssessmentTitles,
+
 )
+from axes.models import AccessAttempt, AccessLog, AccessFailureLog
+from axes.admin import AccessAttemptAdmin, AccessLogAdmin, AccessFailureLogAdmin
 
 
 @admin.register(User)
@@ -93,7 +99,7 @@ class LabServiceAdmin(admin.ModelAdmin):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ["id", "patient", "ordering_doctor", "order_type", "status", "total_cost", "is_paid", "created_at"]
+    list_display = ["id", "patient", "ordering_doctor","expiry_date", "order_type", "status", "total_cost", "is_paid", "created_at"]
     list_filter = ["status", "is_paid", "order_type"]
     search_fields = ["id", "patient__user__username", "ordering_doctor__user__username", "custom_test_names"]
 
@@ -156,4 +162,36 @@ class CareRequestAdmin(admin.ModelAdmin):
     search_fields = ["patient_full_name", "patient_phone", "patient_email"]
 
 
-    
+@admin.register(Expiry)
+class ExpiryAdmin(admin.ModelAdmin):
+    list_display = ["end_date", "created_at"]
+    list_fiter = ["status"]
+    search_fields=["expiry_date", "status"]
+@admin.register(AssessmentTitles)
+class AssessmentTitlesAdmin(admin.ModelAdmin):
+    list_display =["title", "created_at"]
+    list_filter =["title"]
+    #search_fields =["title"]
+@admin.register(AssessmentForm)    
+class AssessmentFormAdmin(admin.ModelAdmin):
+    list_filter=["name", "price", "created_at", "is_active"]
+    list_display=["name", "price", "is_active"]
+    search_fields=["is_active"]
+
+for model in (AccessAttempt, AccessLog, AccessFailureLog):
+    try:
+        admin.site.unregister(model)
+    except admin.sites.NotRegistered:
+        pass
+
+@admin.register(AccessAttempt)
+class CustomAccessAttemptAdmin(AccessAttemptAdmin):
+    date_hierarchy = None
+
+@admin.register(AccessLog)
+class CustomAccessLogAdmin(AccessLogAdmin):
+    date_hierarchy = None
+
+@admin.register(AccessFailureLog)
+class CustomAccessFailureLogAdmin(AccessFailureLogAdmin):
+    date_hierarchy = None

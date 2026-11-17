@@ -769,3 +769,20 @@ body.home-page {
     color: var(--primary-deep);
     display: block;
   }
+
+  .feedback-error {
+    background-color: #FEF2F2 !important;
+    color: #DC2626 !important;
+    border: 1px solid #F87171 !important;
+    font-weight: 500;
+  }
+  .feedback-success {
+    background-color: #ECFDF5 !important;
+    color: #059669 !important;
+    border: 1px solid #34D399 !important;
+    font-weight: 500;
+  }
+  .input-error {
+    border: 1.5px solid #DC2626 !important;
+    background-color: #FEF2F2 !important;
+  }

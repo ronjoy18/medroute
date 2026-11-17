@@ -7,6 +7,8 @@ from django.core.validators import MinValueValidator, MaxValueValidator
 from datetime import date
 from django.db.models import SET_NULL
 from phonenumber_field.modelfields import PhoneNumberField
+from datetime import timedelta
+from django.utils import timezone
 
 class User(AbstractUser):
     class Role(models.TextChoices):
@@ -18,8 +20,9 @@ class User(AbstractUser):
         
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.PATIENT)
-    phone_number = PhoneNumberField(unique=False, region= "KE", help_text="country code and phone number")
+    phone_number = PhoneNumberField(unique=True, region= "KE", help_text="country code and phone number", null=True, blank=True)
     is_verified = models.BooleanField(default=False)
+    email = models.EmailField(_("email address"), unique=True)
 
     def is_doctor(self):
         return self.role == self.Role.DOCTOR
@@ -116,7 +119,7 @@ class PatientProfile(models.Model):
     # Soft archive for doctor management
     is_archived_by_doctor = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
-    phone = PhoneNumberField(unique=False, region= "KE", help_text="country code and phone number")
+    phone = PhoneNumberField(unique=True, blank=True, null=True, region= "KE", help_text="country code and phone number")
     def save(self, *args, **kwargs):
         if not self.referral_code:
             self.referral_code = f"PAT-{uuid.uuid4().hex[:8].upper()}"
@@ -131,8 +134,8 @@ class PatientProfile(models.Model):
 
 class ServiceCategory(models.Model):
     class CategoryType(models.TextChoices):
-        LAB_TEST = "LAB_TEST", _("Laboratory Diagnostic Service")
-        COMPANIONSHIP = "COMPANIONSHIP", _("Medical Companionship Procedure")
+        LAB_TEST = "LAB_TEST", _("Errands and logistics")
+        COMPANIONSHIP = "COMPANIONSHIP", _("Home Caregiving")
 
     name = models.CharField(max_length=128)
     category_type = models.CharField(max_length=32, choices=CategoryType.choices)
@@ -161,7 +164,40 @@ class LabService(models.Model):
 def report_upload_directory_path(instance, filename):
     return f"diagnostic_reports/order_{instance.id}/{uuid.uuid4()}_{filename}"
 
+class AssessmentTitles(models.Model):
+    title = models.CharField(max_length=256)
+    created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        verbose_name = "Assessment Title"
+        verbose_name_plural = "Assessment Titles"
+
+    def __str__(self):
+        return self.title
+
+class AssessmentForm(models.Model):
+    title = models.ForeignKey(AssessmentTitles, on_delete=models.CASCADE, related_name='forms')
+    name = models.CharField(max_length=256)
+    patients = models.ForeignKey('core.PatientProfile', on_delete=models.SET_NULL, null=True, blank=True, related_name='assessed_patient')
+    price = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"), blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    caregiver = models.ForeignKey('core.CareGiverProfile', on_delete=models.CASCADE, related_name="ass_caregiver", null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.title.title} - {self.name}- Ksh{self.price}"
+
+class Expiry(models.Model):
+    class Status(models.TextChoices):
+        ENDED = "ENDED", _("ENDED")
+        ONGOING = "ONGOING", _("ONGOING")
+    created_at = models.DateTimeField(auto_now_add=True) 
+    end_date = models.DateTimeField()
+    status = models.CharField(choices=Status.choices, max_length=32, default=Status.ONGOING)
+
+    def __str__(self):
+        return f"{self.status} until {self.end_date.strftime('%Y-%m-%d %H:%M')}"
+    
 class Order(models.Model):
     class Status(models.TextChoices):
         PENDING = "PENDING", _("Pending Intake")
@@ -180,13 +216,15 @@ class Order(models.Model):
     ordering_doctor = models.ForeignKey(
         DoctorProfile, on_delete=models.SET_NULL, related_name="dispatched_orders", null=True
     )
+    expiry_date =models.DateTimeField(auto_now_add=True)
+    assessment = models.ManyToManyField(AssessmentForm, blank=True, related_name="orders")
     caregiver = models.ForeignKey(CareGiverProfile, on_delete=models.PROTECT,null=True, blank=True, related_name='assigned_caregiver')
     services = models.ManyToManyField(LabService, blank=True, related_name="orders")
     custom_test_names = models.TextField(
         blank=True, 
         help_text=_("Freeform list of unlisted tests or bespoke companionship procedures requested.")
     )
-    booking_start= models.DateTimeField(auto_now_add=True)
+    booking_start= models.DateTimeField(auto_now_add=True) 
     booking_end=models.DateTimeField(auto_now_add=True)
     status = models.CharField(max_length=32, choices=Status.choices, default=Status.PENDING)
     total_cost = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"), blank=True)
@@ -197,9 +235,22 @@ class Order(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     mpesa_checkout_id = models.CharField(max_length=128, blank=True, null=True, db_index=True)
     payment_reference = models.CharField(max_length=64, blank=True, null=True) # E.g., QKH890LKJ3
-
+    expiry = models.ForeignKey(Expiry, on_delete=models.SET_NULL, null=True, blank=True, related_name="orders")   
     def calculate_cost(self):
         return sum(service.price for service in self.services.all())
+    
+
+    def save(self, *args, **kwargs):
+        # Automatically generate Expiry on creation if not provided
+        if not self.expiry_id:
+            duration = (
+                timedelta(days=30)
+                if self.order_type == self.OrderType.COMPANIONSHIP
+                else timedelta(minutes=720)
+            )
+            self.expiry = Expiry.objects.create(end_date=timezone.now() + duration)
+
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Order {self.id} - {self.patient.user.username} - {self.status}"
@@ -302,31 +353,14 @@ class CareRequest(models.Model):
         default=RequestStatus.PENDING
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    assessments = models.ManyToManyField(AssessmentForm,  related_name="assesments")
 
     def __str__(self):
         return f"{self.patient_name} - {self.service.name} ({self.status})"
 
 
 
-class AssesmentTitles:
-    title = models.CharField(max_length=256, blank=False, name=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    #order = models.ForeignKey(Order ,on_delete=models.SET_NULL, blunk= True, null= True, related_name= 'ass_orders') # dont have a dirty mind)
-    #patients =models.ForeignKey(PatientProfile,on_delete=models.SET_NULL, null =True, blank=True, related_name='assesed_patient' )
 
-    class Meta:
-        verbose_name_plural = "Service Categories"
 
-    def __str__(self):
-        return f"{self.title}"
 
-class AssesmentForm:
-    name = models.CharField(max_length=256)
-    title = models.ForeignKey(AssesmentTitles, on_delete=models.CASCADE, related_name='ass_form')
-    order = models.ForeignKey(Order ,on_delete=models.SET_NULL, blunk= True, null= True, related_name= 'ass_orders') # dont have a dirty mind)
-    patients =models.ForeignKey(PatientProfile,on_delete=models.SET_NULL, null =True, blank=True, related_name='assesed_patient' )
-    price = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"), blank=True)
-
-    def __str__(self):
-        return f"{self.title} {self.name}" 
     

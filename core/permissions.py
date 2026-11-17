@@ -25,6 +25,7 @@ class IsDoctorOwner(permissions.BasePermission):
             return obj.ordering_doctor.user == request.user
         return False
 
+
 class IsCareGiverOwner(permissions.BasePermission):
     """Allows only care givers to access the page"""
     def has_permission(self, request, view):

@@ -1,5 +1,6 @@
 from rest_framework.views import APIView
-
+import traceback
+from django.contrib.auth import login
 from rest_framework import permissions, status
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.csrf import csrf_exempt
@@ -12,14 +13,14 @@ import os
 from django.utils import timezone
 from django.http import FileResponse, Http404
 from django.urls import reverse
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, get_user_model
 from django.shortcuts import get_object_or_404, render, redirect
 from rest_framework import generics, status, views, permissions
 from rest_framework.response import Response
 from django.db import transaction, DatabaseError
 from django.utils.dateparse import parse_datetime
 import uuid
-from .models import User, CareRequest,CareGiverProfile, DoctorProfile,CompanionshipScheduler, PatientProfile, LabService, Order, ReferralLedger
+from .models import User,ServiceCategory, AssessmentTitles,CareRequest,CareGiverProfile,Expiry, DoctorProfile,CompanionshipScheduler, PatientProfile, LabService, Order, ReferralLedger,AssessmentForm
 from .serializers import (
     UserRegistrationSerializer, LabServiceSerializer, OrderSerializer,
     DoctorOnboardPatientSerializer, ReferralLedgerSerializer, CompanionshipSchedulerSerializer,
@@ -35,8 +36,131 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 #from .constants import CARE_SERVICES_CATALOG
+import time
+import random
+from django.core.cache import cache
+from django.core.mail import send_mail
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
 
 
+OTP_COOLDOWN_SECONDS = 60
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def request_registration_otp(request):
+    email = request.data.get("email", "").strip().lower()
+
+    # 1. Check 60-second resend cooldown before running validation or sending email
+    if email:
+        cooldown_expires_at = cache.get(f"reg_otp_cooldown_{email}")
+        if cooldown_expires_at:
+            remaining = max(1, int(cooldown_expires_at - time.time()))
+            return Response(
+                {
+                    "detail": f"Please wait {remaining} seconds before requesting a new code.",
+                    "retry_after": remaining,
+                },
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+    # 2. Run full serializer validation
+    serializer = UserRegistrationSerializer(data=request.data)
+    errors = {}
+    if not serializer.is_valid():
+        errors.update(serializer.errors)
+
+    username = request.data.get("username", "").strip()
+    phone = serializer.validated_data.get("phone_number") if serializer.is_valid() else request.data.get("phone_number", "").strip()
+    license_num = request.data.get("license_number", "").strip()
+
+    if username and User.objects.filter(username__iexact=username).exists():
+        errors["username"] = ["This username is already taken."]
+    if email and User.objects.filter(email__iexact=email).exists():
+        errors["email"] = ["An account with this email already exists."]
+    if phone and User.objects.filter(phone_number=phone).exists():
+        errors["phone_number"] = ["This phone number is already registered."]
+    if license_num and DoctorProfile.objects.filter(license_number__iexact=license_num).exists():
+        errors["license_number"] = ["This medical license number is already registered."]
+
+    if errors:
+        return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+
+    # 3. Generate new 6-digit OTP (10-minute validity) & set 60-second cooldown
+    otp_code = f"{random.randint(100000, 999999)}"
+    cache.set(f"reg_otp_{email}", otp_code, timeout=600)
+    cache.set(f"reg_otp_cooldown_{email}", time.time() + OTP_COOLDOWN_SECONDS, timeout=OTP_COOLDOWN_SECONDS)
+
+    # 4. Dispatch email
+    try:
+        send_mail(
+            subject="Your MedRoute Verification Code",
+            message=f"Your verification code is {otp_code}. It expires in 10 minutes.",
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[email],
+            fail_silently=False,
+        )
+    except Exception as e:
+        # Clear cooldown if email delivery failed so the user can retry immediately
+        cache.delete(f"reg_otp_cooldown_{email}")
+        return Response(
+            {"detail": f"Could not send verification email: {str(e)}"},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+
+    return Response(
+        {
+            "detail": "OTP sent successfully.",
+            "retry_after": OTP_COOLDOWN_SECONDS,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def verify_registration_otp(request):
+    email = request.data.get("email", "").strip().lower()
+    submitted_otp = request.data.get("otp", "").strip()
+
+    cached_otp = cache.get(f"reg_otp_{email}")
+    if not cached_otp or cached_otp != submitted_otp:
+        return Response(
+            {"detail": "Invalid or expired verification code."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    serializer = UserRegistrationSerializer(data=request.data)
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        with transaction.atomic():
+            user = serializer.save()
+            user.is_verified = True
+            user.save(update_fields=["is_verified"])
+
+            if user.role == User.Role.CAREGIVER:
+                CareGiverProfile.objects.get_or_create(user=user)
+
+        cache.delete(f"reg_otp_{email}")
+        cache.delete(f"reg_otp_cooldown_{email}")
+
+        # Explicitly pass backend so django-axes / multi-backend auth does not raise ValueError
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        return Response(
+            {
+                "detail": "Account verified and created.",
+                "redirect_url": "/dashboard/",
+            },
+            status=status.HTTP_201_CREATED,
+        )
+    except Exception as e:
+        traceback.print_exc()
+        return Response(
+            {"detail": f"Verification error: {str(e)}"},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
 
 # -------------------------------------------------------------
 # Frontend Page Views
@@ -74,10 +198,16 @@ def internal_login_view(request):
 def about_view(request):
     return render(request, 'aboutus.html')
 
+def blogs_view(request):
+    return render(request, "blogs.html")
 
 def info_view(request):
-    
-    return render(request, 'info.html')
+    care_request = None
+    if request.user.is_authenticated:
+        patient = getattr(request.user, "patient_profile", None)
+        if patient:
+            care_request = CareRequest.objects.filter(patient=patient).prefetch_related("assessments__title").order_by("-created_at").first()
+    return render(request, "info.html", {"care_request": care_request})
 
 
 def dashboard_dispatcher(request):
@@ -127,11 +257,16 @@ class SessionLoginAPIView(views.APIView):
 
         if not user:
             return Response({"detail": "Invalid authentication credentials."}, status=status.HTTP_401_UNAUTHORIZED)
-        
-        # Scoping verification: Internal users are blocked on the public login
+
         if request.data.get("portal") == "public" and user.is_internal():
             return Response({"detail": "Unauthorized portal access. Security boundaries enforced."}, status=status.HTTP_403_FORBIDDEN)
-        
+
+        if not user.is_verified and not user.is_internal():
+            return Response(
+                {"detail": "Email not verified. Please complete OTP verification before signing in."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         login(request, user)
         return Response({
             "message": "Authentication successful.",
@@ -170,10 +305,17 @@ class SessionLogoutAPIView(views.APIView):
 # Core Domain Functionality
 # -------------------------------------------------------------
 class PublicCatalogAPIView(generics.ListAPIView):
-    queryset = LabService.objects.filter(is_active=True).select_related("category")
     serializer_class = LabServiceSerializer
     permission_classes = [permissions.AllowAny]
 
+    def get_queryset(self):
+        qs = LabService.objects.filter(is_active=True).select_related("category")
+        service_type = self.request.query_params.get("type")
+        if service_type == "COMPANIONSHIP":
+            return qs.filter(category__category_type=ServiceCategory.CategoryType.COMPANIONSHIP)
+        elif service_type == "LAB_TEST":
+            return qs.filter(category__category_type=ServiceCategory.CategoryType.LAB_TEST)
+        return qs
 
 class DoctorOnboardPatientAPIView(views.APIView):
     permission_classes = [IsDoctorOwner]
@@ -238,7 +380,7 @@ class OrderListCreateAPIView(generics.ListCreateAPIView):
         if user.is_doctor():
             return Order.objects.filter(ordering_doctor__user=user).select_related("patient__user").prefetch_related("services")
         if user.is_patient():
-            return Order.objects.filter(patient__user=user).prefetch_related("services")
+            return Order.objects.filter(patient__user=user).prefetch_related("services").order_by("-created_at")
         return Order.objects.none()
 
     def create(self, request, *args, **kwargs):
@@ -247,10 +389,15 @@ class OrderListCreateAPIView(generics.ListCreateAPIView):
             return Response({"detail": "Authentication required."}, status=status.HTTP_401_UNAUTHORIZED)
 
         services_ids = request.data.get("services", [])
+        assessment_ids = request.data.get("assessment", [])
         custom_test_names = request.data.get("custom_test_names", "").strip()
+        order_type = request.data.get("order_type", Order.OrderType.LAB_TEST)
 
         if not services_ids and not custom_test_names:
-            return Response({"detail": "Please select at least one test or specify custom requirements."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"detail": "Please select at least one test or specify custom requirements."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         # 1. Doctor placing order for patient
         if user.is_doctor():
@@ -261,22 +408,22 @@ class OrderListCreateAPIView(generics.ListCreateAPIView):
                 patient = PatientProfile.objects.get(id=patient_id, primary_doctor=user.doctor_profile)
             except (PatientProfile.DoesNotExist, ValueError):
                 return Response({"patient_id": ["Invalid patient selected."]}, status=status.HTTP_400_BAD_REQUEST)
-            
             ordering_doctor = user.doctor_profile
 
         # 2. Patient self-booking
         elif user.is_patient():
-            patient = user.patient_profile
+            patient, _ = PatientProfile.objects.get_or_create(user=user)
             ordering_doctor = patient.primary_doctor
 
         else:
             return Response({"detail": "Unauthorized role for intake creation."}, status=status.HTTP_403_FORBIDDEN)
 
+        # Expiry is automatically created inside Order.save()
         order = Order.objects.create(
             patient=patient,
             ordering_doctor=ordering_doctor,
-            order_type=request.data.get("order_type", Order.OrderType.LAB_TEST),
-            custom_test_names=custom_test_names
+            order_type=order_type,
+            custom_test_names=custom_test_names,
         )
 
         if services_ids:
@@ -285,10 +432,12 @@ class OrderListCreateAPIView(generics.ListCreateAPIView):
             order.total_cost = order.calculate_cost()
             order.save(update_fields=["total_cost"])
 
+        if assessment_ids:
+            assessments = AssessmentForm.objects.filter(id__in=assessment_ids, is_active=True)
+            order.assessment.set(assessments)
+
         serializer = self.get_serializer(order)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
-
-        return super().create(request, *args, **kwargs)
 
 
 class SecureDocumentDownloadView(views.APIView):
@@ -923,6 +1072,28 @@ class ReferralLedgerAPIView(generics.ListAPIView):
             "percentage": percentage
         }
 
-        return render(request, )    
+        return bonus 
         
 
+class AssessmentCatalogAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        titles = AssessmentTitles.objects.prefetch_related("forms").all()
+        data = []
+        for t in titles:
+            forms = t.forms.filter(is_active=True)
+            if forms.exists():
+                data.append({
+                    "id": t.id,
+                    "title": t.title,
+                    "conditions": [
+                        {
+                            "id": f.id,
+                            "name": f.name,
+                            "price": str(f.price)
+                        }
+                        for f in forms
+                    ]
+                })
+        return Response(data)

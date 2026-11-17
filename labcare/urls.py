@@ -37,7 +37,10 @@ def sitemap_xml(request):
 def robots_txt(request):
     content = "User-agent: *\nAllow: /\n"
     return HttpResponse(content, content_type="text/plain")
-    
+
+BING_INDEXNOW_KEY = 'e572cbabf5eb45ef85c8b0f3dd029051'
+
+
 urlpatterns = [
     path('robots.txt', robots_txt, name='robots_txt'),
     path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='django.contrib.sitemaps.views.sitemap'),
@@ -46,6 +49,10 @@ urlpatterns = [
     #path("secure/management-portal/", admin.site.urls),  # Keep alias if desired
     path("", include("core.urls")),
     path("favicon.ico", RedirectView.as_view(url=staticfiles_storage.url("images/favicon.ico"),permanent=True,),name="favicon",),
+    path(
+        f"{BING_INDEXNOW_KEY}.txt",
+        lambda request: HttpResponse(BING_INDEXNOW_KEY, content_type="text/plain"),
+    ),
 ]
  
 if settings.DEBUG:
