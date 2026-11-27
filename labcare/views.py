@@ -6,7 +6,7 @@ from django.urls import include, path
 from .views import dashboard_redirect
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
+    path("mzee/mzima/", admin.site.urls),
 
     path("", include("catalog.urls")),
     path("accounts/", include("accounts.urls")),
@@ -14,7 +14,7 @@ urlpatterns = [
     path("orders/", include("orders.urls")),
 
     path("dashboard/", dashboard_redirect, name="dashboard"),
-]   
+]
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

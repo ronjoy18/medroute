@@ -2,15 +2,76 @@
 
 {% block title %}Frequently Asked Questions | Medroute Errands{% endblock %}
 
+{% block meta_description %}Find answers on Medroute Errands home-based caregiving pricing (from KES 50,000/month), hospital accompaniment, 24-hour caregiver deployment, and diaspora care coordination in Kenya.{% endblock %}
+
+{% block extra_head %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What services does Medroute Errands offer?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Medroute Errands provides healthcare support and coordination services, including home-based care, medical appointment coordination, patient transportation, hospital-related errands, and access to licensed medical specialists across Nairobi and Kenya."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How much does home-based caregiving cost in Nairobi, Kenya?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Medroute Errands offers some of the most affordable structured home care rates in Nairobi, with full-shift caregiver plans starting as low as KES 50,000 per month (roughly KES 2,000 per day) and registered nursing care starting as low as KES 90,000 per month."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How quickly can I get a vetted caregiver after hospital discharge in Nairobi?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Families typically receive a clinical follow-up call shortly after submitting an online request on Medroute Errands and can have a vetted caregiver deployed within 24 hours."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can someone accompany my parent to dialysis or hospital appointments in Nairobi?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Medroute Errands provides assisted medical errand services where a trained companion escorts patients from home to dialysis centers or outpatient clinics, assists with check-in and pharmacy queues, and ensures safe return transport."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How can Kenyans in the diaspora arrange reliable care for loved ones back home?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Kenyans abroad can create a client profile online, submit a care request detailing their relative's medical needs, and receive direct coordination updates from Medroute Errands' local clinical team."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I verify that a home caregiver in Kenya is trustworthy and trained?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Medroute Errands conducts identity verification, background screening, clinical skill assessments, and active care supervision, and provides replacement cover if a caregiver is unavailable."
+      }
+    }
+  ]
+}
+</script>
+{% endblock %}
+
 {% block content %}
 <div style="max-width: 900px; margin: 2rem auto; padding: 0 1rem;">
 
   <!-- Header Card -->
   <div class="card" style="margin-bottom: 2rem; border-left: 4px solid var(--secondary-teal);">
-    <span class="badge" style="width: fit-content; margin-bottom: 0.5rem;">Help Center & Inquiries</span>
+    <span class="badge" style="width: fit-content; margin-bottom: 0.5rem;">Help Center &amp; Inquiries</span>
     <h1 style="color: var(--primary-deep); font-size: 2rem; margin-bottom: 0.5rem;">Frequently Asked Questions</h1>
     <p style="color: #64748B; font-size: 0.95rem; margin: 0;">
-      Find answers about our home-based care, medical transportation, appointment accompaniment, and specialist access.
+      Find answers about our home-based care rates, 24-hour caregiver deployment, dialysis accompaniment, and specialist access across Kenya.
     </p>
   </div>
 
@@ -18,57 +79,79 @@
   <div style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 2.5rem;">
 
     <!-- Q1 -->
-    <details class="card faq-item" style="cursor: pointer; padding: 1.25rem;">
+    <details class="card faq-item" style="cursor: pointer; padding: 1.25rem;" open>
       <summary style="font-weight: 700; color: var(--primary-deep); font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; align-items: center;">
         <span>1. What services does Medroute Errands offer?</span>
-        <span class="faq-icon" style="color: var(--secondary-teal); font-size: 1.25rem;">+</span>
+        <span class="faq-icon" style="color: var(--secondary-teal); font-size: 1.25rem;">−</span>
       </summary>
       <div style="margin-top: 1rem; color: #334155; font-size: 0.95rem; line-height: 1.6; border-top: 1px solid var(--border-slate); padding-top: 0.75rem;">
-        Medroute Errands provides healthcare support and coordination services, including home-based care, medical appointment coordination, patient transportation, hospital-related errands, and access to licensed medical specialists. We connect patients and families with caregivers, nurses, doctors, and other healthcare professionals to make accessing healthcare more convenient and manageable.
+        Medroute Errands provides healthcare support and coordination services, including <a href="/connect-care-giver/" style="color: var(--secondary-teal); font-weight: 600;">home-based caregiving</a>, <a href="/index/page/" style="color: var(--secondary-teal); font-weight: 600;">home laboratory sample collection</a>, medical appointment coordination, patient transportation, hospital-related errands, and access to <a href="/directory/doctors/" style="color: var(--secondary-teal); font-weight: 600;">licensed medical specialists</a>.
       </div>
     </details>
 
-    <!-- Q2 -->
+    <!-- Q2 (Updated Affordable Pricing FAQ) -->
     <details class="card faq-item" style="cursor: pointer; padding: 1.25rem;">
       <summary style="font-weight: 700; color: var(--primary-deep); font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-        <span>2. How can I arrange home-based care for my loved one?</span>
+        <span>2. How much does home-based caregiving cost in Nairobi, Kenya?</span>
         <span class="faq-icon" style="color: var(--secondary-teal); font-size: 1.25rem;">+</span>
       </summary>
       <div style="margin-top: 1rem; color: #334155; font-size: 0.95rem; line-height: 1.6; border-top: 1px solid var(--border-slate); padding-top: 0.75rem;">
-        You can contact Medroute Errands to discuss your loved one's care needs and the type of assistance required. We help coordinate suitable caregivers and facilitate communication with nurses and doctors to support the patient's ongoing care. Our goal is to give families peace of mind while ensuring their loved ones receive compassionate and dependable support at home.
+        Medroute Errands makes professional home care significantly more affordable than traditional private agencies—with full-shift caregiver plans starting <strong>as low as KES 50,000 per month (around KES 2,000 per day)</strong> and registered nursing care starting <strong>as low as KES 90,000 per month</strong>. You can request a tailored care plan through <a href="/connect-care-giver/" style="color: var(--secondary-teal); font-weight: 600;">Medroute Errands home caregiving</a>.
       </div>
     </details>
 
     <!-- Q3 -->
     <details class="card faq-item" style="cursor: pointer; padding: 1.25rem;">
       <summary style="font-weight: 700; color: var(--primary-deep); font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-        <span>3. Are your caregivers and healthcare professionals qualified?</span>
+        <span>3. How quickly can I get a vetted caregiver after hospital discharge in Nairobi?</span>
         <span class="faq-icon" style="color: var(--secondary-teal); font-size: 1.25rem;">+</span>
       </summary>
       <div style="margin-top: 1rem; color: #334155; font-size: 0.95rem; line-height: 1.6; border-top: 1px solid var(--border-slate); padding-top: 0.75rem;">
-        Yes. Medroute Errands works with qualified caregivers and licensed nurses, and facilitates access to verified, licensed medical specialists. We prioritize professional competence, accountability, and reliable service delivery to ensure that clients receive appropriate support for their healthcare needs.
+        With structured care coordination on <a href="/connect-care-giver/" style="color: var(--secondary-teal); font-weight: 600;">Medroute Errands</a>, families typically receive a clinical follow-up call shortly after submitting an online request and can have a vetted caregiver deployed within <strong>24 hours</strong>. Early booking before hospital discharge ensures a smooth, uninterrupted transition back home.
       </div>
     </details>
 
     <!-- Q4 -->
     <details class="card faq-item" style="cursor: pointer; padding: 1.25rem;">
       <summary style="font-weight: 700; color: var(--primary-deep); font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-        <span>4. Can Medroute Errands help me take my loved one to hospital appointments?</span>
+        <span>4. Can someone accompany my parent to dialysis or hospital appointments in Nairobi?</span>
         <span class="faq-icon" style="color: var(--secondary-teal); font-size: 1.25rem;">+</span>
       </summary>
       <div style="margin-top: 1rem; color: #334155; font-size: 0.95rem; line-height: 1.6; border-top: 1px solid var(--border-slate); padding-top: 0.75rem;">
-        Yes. We help coordinate transportation to and from medical appointments, including specialist consultations, dialysis, and other hospital visits as recommended by the patient's doctor. We can also arrange accompaniment and assistance with hospital-related errands, depending on the patient's needs and the service requested.
+        Yes. Our <strong>assisted medical errand services</strong> provide a trained companion who escorts patients from home to dialysis centers or outpatient clinics, assists with hospital check-in and pharmacy queues, and ensures safe return transport. You can schedule recurring appointment accompaniment via <a href="/connect-care-giver/" style="color: var(--secondary-teal); font-weight: 600;">Medroute Errands</a>.
       </div>
     </details>
 
     <!-- Q5 -->
     <details class="card faq-item" style="cursor: pointer; padding: 1.25rem;">
       <summary style="font-weight: 700; color: var(--primary-deep); font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; align-items: center;">
-        <span>5. How do I access Medroute Errands' services, and how much do they cost?</span>
+        <span>5. How can Kenyans in the diaspora arrange reliable care for loved ones back home?</span>
         <span class="faq-icon" style="color: var(--secondary-teal); font-size: 1.25rem;">+</span>
       </summary>
       <div style="margin-top: 1rem; color: #334155; font-size: 0.95rem; line-height: 1.6; border-top: 1px solid var(--border-slate); padding-top: 0.75rem;">
-        You can contact Medroute Errands to explain your needs and inquire about the services available. Our team will guide you through the process of arranging the appropriate support. The cost depends on the type of service required, the duration, and the level of assistance needed. Contact us for information about service availability and applicable charges.
+        Kenyans abroad can <a href="/auth/?mode=register" style="color: var(--secondary-teal); font-weight: 600;">create a client profile online</a>, submit a care request detailing their relative’s medical needs, and receive direct coordination updates from our local clinical team. Medroute Errands eliminates guesswork by vetting caregivers, tracking schedules, and coordinating follow-up lab tests or doctor visits.
+      </div>
+    </details>
+
+    <!-- Q6 -->
+    <details class="card faq-item" style="cursor: pointer; padding: 1.25rem;">
+      <summary style="font-weight: 700; color: var(--primary-deep); font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; align-items: center;">
+        <span>6. How do I verify that a home caregiver in Kenya is trustworthy and trained?</span>
+        <span class="faq-icon" style="color: var(--secondary-teal); font-size: 1.25rem;">+</span>
+      </summary>
+      <div style="margin-top: 1rem; color: #334155; font-size: 0.95rem; line-height: 1.6; border-top: 1px solid var(--border-slate); padding-top: 0.75rem;">
+        Always book through an accountable healthcare coordination platform rather than informal referrals. Medroute Errands conducts identity verification, background screening, clinical skill assessments, and active care supervision—and provides replacement cover if a caregiver is unavailable. Learn more about our care standards on our <a href="/about-us/" style="color: var(--secondary-teal); font-weight: 600;">About Us page</a>.
+      </div>
+    </details>
+
+    <!-- Q7 -->
+    <details class="card faq-item" style="cursor: pointer; padding: 1.25rem;">
+      <summary style="font-weight: 700; color: var(--primary-deep); font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; align-items: center;">
+        <span>7. How can I arrange home-based care for my loved one?</span>
+        <span class="faq-icon" style="color: var(--secondary-teal); font-size: 1.25rem;">+</span>
+      </summary>
+      <div style="margin-top: 1rem; color: #334155; font-size: 0.95rem; line-height: 1.6; border-top: 1px solid var(--border-slate); padding-top: 0.75rem;">
+        Simply complete our online <a href="/connect-care-giver/" style="color: var(--secondary-teal); font-weight: 600;">Care Request Form</a> or message our coordination team to discuss your loved one's care needs. We match you with a suitable caregiver and facilitate communication with nurses and doctors to give your family peace of mind.
       </div>
     </details>
 
@@ -78,13 +161,13 @@
   <div class="card" style="text-align: center; background: #F0FDF4; border: 1px solid #BBF7D0; margin-bottom: 2.5rem; padding: 1.75rem;">
     <h3 style="color: #166534; margin-bottom: 0.5rem; font-size: 1.25rem;">Have a Question Not Listed Here?</h3>
     <p style="color: #15803D; font-size: 0.9rem; margin-bottom: 1.25rem;">
-      Contact us for more information on scheduling, specialized accompaniment, or pricing plans.
+      Contact us for more information on scheduling, specialized accompaniment, or monthly caregiving packages.
     </p>
     <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
       <a href="https://wa.me/254793294189" target="_blank" class="clinical-btn btn-teal">
         Chat on WhatsApp
       </a>
-      <a href="mailto:medroute@errands.com" class="clinical-btn btn-outline" style="border-color: #166534; color: #166534;">
+      <a href="mailto:info@medrouterrands.com" class="clinical-btn btn-outline" style="border-color: #166534; color: #166534;">
         Email Support
       </a>
     </div>
@@ -93,13 +176,13 @@
   <!-- Blog Feature Card -->
   <div class="card" style="border-top: 3px solid var(--secondary-teal); padding: 1.75rem;">
     <span class="badge" style="width: fit-content; margin-bottom: 0.5rem;">Resource Center</span>
-    <h3 style="color: var(--primary-deep); margin-bottom: 0.5rem; font-size: 1.25rem;">Healthcare Insights & Tips</h3>
+    <h3 style="color: var(--primary-deep); margin-bottom: 0.5rem; font-size: 1.25rem;">Healthcare Insights &amp; Practical Guides</h3>
     <p style="color: #475569; font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.25rem;">
-      Stay informed with practical tips, expert insights, and helpful articles on home-based care, healthy living, and navigating healthcare services. Explore our blog to make informed decisions for yourself and your loved ones.
+      Explore our in-depth clinical articles—including our practical guide on caring for a dementia patient at home, post-surgery recovery tips, and home caregiving trends in Kenya.
     </p>
     <div>
       <a href="{% url 'blogs' %}" class="clinical-btn btn-primary">
-        Read Our Blogs →
+        Read Our Blogs &rarr;
       </a>
     </div>
   </div>
@@ -107,7 +190,6 @@
 </div>
 
 <script>
-  // Simple toggle icon indicator
   document.querySelectorAll('.faq-item').forEach(item => {
     item.addEventListener('toggle', () => {
       const icon = item.querySelector('.faq-icon');

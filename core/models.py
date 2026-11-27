@@ -265,10 +265,15 @@ class ReferralLedger(models.Model):
         help_text=_("Immutable audit string capturing patient identity at billing time.")
     )
     order_amount_snapshot = models.DecimalField(max_digits=10, decimal_places=2)
-    allocated_percentage = models.DecimalField(max_digits=5, decimal_places=2)
+    allocated_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=0.05)
     bonus_amount = models.DecimalField(max_digits=10, decimal_places=2)
     accrued_timestamp = models.DateTimeField(auto_now_add=True)
-
+    
+    def calculate_bonus(self):
+        self.bonus_amount = bonus_amount
+        bonus_amount = self.allocated_percentage * self.order_amount_snapshot
+        return bonus_amount
+        
     class Meta:
         verbose_name_plural = "Referral Bonus Ledger"
         ordering = ["-accrued_timestamp"]

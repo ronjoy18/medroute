@@ -12,6 +12,8 @@ from django.db.models import Q
 import os
 from django.utils import timezone
 from django.http import FileResponse, Http404
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.contrib.auth import authenticate, login, logout, get_user_model
 from django.shortcuts import get_object_or_404, render, redirect
@@ -44,7 +46,117 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 
 
-OTP_COOLDOWN_SECONDS = 60
+OTP_COOLDOWN_SECONDS = 20
+
+
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def request_password_reset_otp(request):
+    email = request.data.get("email", "").strip().lower()
+    if not email:
+        return Response({"email": ["Please enter your registered email address."]}, status=status.HTTP_400_BAD_REQUEST)
+
+    # 1. Enforce 60-second resend cooldown
+    cooldown_expires_at = cache.get(f"pwd_reset_cooldown_{email}")
+    if cooldown_expires_at:
+        remaining = max(1, int(cooldown_expires_at - time.time()))
+        return Response(
+            {
+                "detail": f"Please wait {remaining} seconds before requesting another reset code.",
+                "retry_after": remaining,
+            },
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+    # Set cooldown regardless so attackers can't spam or enumerate emails
+    cache.set(f"pwd_reset_cooldown_{email}", time.time() + OTP_COOLDOWN_SECONDS, timeout=OTP_COOLDOWN_SECONDS)
+
+    user = User.objects.filter(email__iexact=email).first()
+    if user:
+        otp_code = f"{random.randint(100000, 999999)}"
+        cache.set(f"pwd_reset_otp_{email}", otp_code, timeout=600)
+
+        try:
+            send_mail(
+                subject="MedRoute Password Reset Code",
+                message=(
+                    f"Hello {user.first_name or user.username},\n\n"
+                    f"Your password reset code is {otp_code}. It expires in 10 minutes.\n"
+                    f"If you did not request a password reset, you can safely ignore this email."
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[email],
+                fail_silently=False,
+            )
+        except Exception as e:
+            cache.delete(f"pwd_reset_cooldown_{email}")
+            return Response(
+                {"detail": f"Could not send reset email: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+    return Response(
+        {
+            "detail": "If an account exists with that email, a 6-digit reset code has been sent.",
+            "retry_after": OTP_COOLDOWN_SECONDS,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def confirm_password_reset_otp(request):
+    email = request.data.get("email", "").strip().lower()
+    submitted_otp = request.data.get("otp", "").strip()
+    new_password = request.data.get("new_password", "")
+    confirm_password = request.data.get("confirm_password", "")
+
+    if new_password != confirm_password:
+        return Response(
+            {"confirm_password": ["Passwords do not match."]},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    cached_otp = cache.get(f"pwd_reset_otp_{email}")
+    if not cached_otp or cached_otp != submitted_otp:
+        return Response(
+            {"detail": "Invalid or expired reset code."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    user = User.objects.filter(email__iexact=email).first()
+    if not user:
+        return Response({"detail": "Account not found."}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Validate against Django's password rules
+    try:
+        validate_password(new_password, user=user)
+    except ValidationError as exc:
+        return Response({"new_password": list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Update password & mark verified if they completed email OTP
+    user.set_password(new_password)
+    if not user.is_verified:
+        user.is_verified = True
+    user.save(update_fields=["password", "is_verified"])
+
+    # Clear OTP cache & any django-axes lockout on this user
+    cache.delete(f"pwd_reset_otp_{email}")
+    cache.delete(f"pwd_reset_cooldown_{email}")
+    try:
+        from axes.utils import reset as axes_reset
+        axes_reset(username=user.username)
+    except Exception:
+        pass
+
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return Response(
+        {"detail": "Password updated successfully. Redirecting..."},
+        status=status.HTTP_200_OK,
+    )
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
@@ -220,7 +332,7 @@ def dashboard_dispatcher(request):
     if request.user.role == User.Role.CAREGIVER:
         return render(request, "caregiver_dashboard.html")
     if request.user.is_internal():
-        return redirect("/admin/")
+        return redirect("/mzee/mzima/")
     return redirect("index-page")
 
 from django.http import HttpResponse
@@ -228,7 +340,12 @@ from django.http import HttpResponse
 def robots_txt(request):
     lines = [
         "User-agent: *",
-        "Disallow: /admin/",
+        "Disallow: /mzee/mzima/",
+        "Allow: /FAQ/",
+        "Allow: /index/",
+        "Allow: /about-us/",
+        "Allow: /blogs/",
+        "Disallow: /info/",
         "Disallow: /api/",
         "Disallow: /dashboard/",
         "Disallow: /portal/",

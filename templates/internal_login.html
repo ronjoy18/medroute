@@ -38,7 +38,7 @@
       });
       if (res.ok) {
         window.location.href = "/secure/management-portal/";
-      } else {
+      } else { 
         const fb = document.getElementById("internal-error");
         fb.textContent = "Security violation: Invalid or unauthorized administrative credentials.";
         fb.style.display = "block";

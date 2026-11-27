@@ -17,9 +17,14 @@
       <label style="display: block; font-weight: 600; margin-bottom: 0.25rem;">Account Handle / Username</label>
       <input type="text" name="username" required style="width: 100%; padding: 0.65rem; border: 1px solid var(--border-slate); border-radius: 4px;">
     </div>
-    <div style="margin-bottom: 1.5rem;">
+    <div style="margin-bottom: 0.5rem;">
       <label style="display: block; font-weight: 600; margin-bottom: 0.25rem;">Password</label>
       <input type="password" name="password" required style="width: 100%; padding: 0.65rem; border: 1px solid var(--border-slate); border-radius: 4px;">
+    </div>
+    <div style="text-align: right; margin-bottom: 1.25rem;">
+      <a href="javascript:void(0)" onclick="toggleAuthMode('forgot')" style="font-size: 0.85rem; color: var(--secondary-teal); font-weight: 600; text-decoration: none;">
+        Forgot password?
+      </a>
     </div>
     <input type="hidden" name="portal" value="public">
     <button type="submit" class="clinical-btn btn-primary" style="width: 100%;">Verify &amp; Sign In</button>
@@ -91,7 +96,7 @@
       <input type="password" name="password_confirmation" id="auth-password-confirm" required style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-slate); border-radius: 4px;">
     </div>
 
-    <!-- Terms & Conditions Checkbox (with required .checkbox-box + SVG) -->
+    <!-- Terms & Conditions Checkbox -->
     <label class="custom-checkbox" for="agree-terms" style="margin-bottom: 1.25rem;">
       <input type="checkbox" name="terms" id="agree-terms" required>
       <span class="checkbox-box" aria-hidden="true">
@@ -107,7 +112,7 @@
     <button type="submit" id="btn-send-otp" class="clinical-btn btn-teal" style="width: 100%;">Continue &amp; Verify Email</button>
   </form>
 
-  <!-- Step 2: Email OTP Verification Form -->
+  <!-- Step 2: Registration Email OTP Verification Form -->
   <form id="otp-verification-form" style="display: none;">
     <p style="font-size: 0.9rem; color: #334155; margin-bottom: 1rem;">
       We sent a 6-digit verification code to <strong id="otp-target-email"></strong>. Enter it below to activate your account.
@@ -122,14 +127,68 @@
       Verify Code &amp; Create Account
     </button>
 
-    <!-- Resend OTP Button with Countdown -->
     <button type="button" id="btn-resend-otp" onclick="resendOtpCode()" disabled
             class="clinical-btn" style="width: 100%; margin-bottom: 0.75rem; background: #F1F5F9; color: #475569; border: 1px solid var(--border-slate); font-size: 0.85rem;">
-      Resend Code in 60s
+      Resend Code in 20s
     </button>
 
     <button type="button" onclick="cancelOtpStep()" class="clinical-btn" style="width: 100%; background: transparent; border: 1px solid var(--border-slate); font-size: 0.85rem;">
       &larr; Edit Registration Details
+    </button>
+  </form>
+
+  <!-- Step 1: Forgot Password - Request OTP -->
+  <form id="forgot-password-form" style="display: none;">
+    <h3 style="color: var(--primary-deep); font-size: 1.1rem; margin-bottom: 0.5rem;">Reset Your Password</h3>
+    <p style="font-size: 0.875rem; color: #475569; margin-bottom: 1rem;">
+      Enter the email address linked to your MedRoute account and we will send you a 6-digit reset code.
+    </p>
+    <div style="margin-bottom: 1.25rem;">
+      <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.25rem;">Registered Email Address</label>
+      <input type="email" id="reset-email-input" required style="width: 100%; padding: 0.65rem; border: 1px solid var(--border-slate); border-radius: 4px;">
+    </div>
+    <button type="submit" id="btn-send-reset-otp" class="clinical-btn btn-teal" style="width: 100%; margin-bottom: 0.75rem;">
+      Send Reset Code
+    </button>
+    <button type="button" onclick="toggleAuthMode('login')" class="clinical-btn" style="width: 100%; background: transparent; border: 1px solid var(--border-slate); font-size: 0.85rem;">
+      &larr; Back to Sign In
+    </button>
+  </form>
+
+  <!-- Step 2: Forgot Password - Verify OTP & Set New Password -->
+  <form id="reset-confirm-form" style="display: none;">
+    <p style="font-size: 0.875rem; color: #334155; margin-bottom: 1rem;">
+      Enter the 6-digit code sent to <strong id="reset-target-email"></strong> and choose a new password.
+    </p>
+    <div style="margin-bottom: 0.85rem;">
+      <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.25rem;">6-Digit Reset Code</label>
+      <input type="text" id="reset-otp-input" maxlength="6" pattern="\d{6}" placeholder="123456" required
+             style="width: 100%; padding: 0.65rem; font-size: 1.15rem; letter-spacing: 0.3rem; text-align: center; border: 1px solid var(--border-slate); border-radius: 4px;">
+    </div>
+    <div style="margin-bottom: 0.85rem;">
+      <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.25rem;">New Password</label>
+      <input type="password" id="reset-new-password" required style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-slate); border-radius: 4px;">
+      <ul class="rule-tracker">
+        <li id="reset-rule-len" class="invalid">Minimum 8 characters</li>
+        <li id="reset-rule-up" class="invalid">Uppercase character</li>
+        <li id="reset-rule-low" class="invalid">Lowercase character</li>
+        <li id="reset-rule-num" class="invalid">Numeric digit</li>
+        <li id="reset-rule-spc" class="invalid">Special character (!@#$%^&amp;*)</li>
+      </ul>
+    </div>
+    <div style="margin-bottom: 1.25rem;">
+      <label style="display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 0.25rem;">Confirm New Password</label>
+      <input type="password" id="reset-confirm-password" required style="width: 100%; padding: 0.6rem; border: 1px solid var(--border-slate); border-radius: 4px;">
+    </div>
+    <button type="submit" id="btn-confirm-reset" class="clinical-btn btn-primary" style="width: 100%; margin-bottom: 0.75rem;">
+      Reset Password &amp; Sign In
+    </button>
+    <button type="button" id="btn-resend-reset-otp" onclick="resendResetOtp()" disabled
+            class="clinical-btn" style="width: 100%; margin-bottom: 0.75rem; background: #F1F5F9; color: #475569; border: 1px solid var(--border-slate); font-size: 0.85rem;">
+      Resend Code in 20s
+    </button>
+    <button type="button" onclick="toggleAuthMode('login')" class="clinical-btn" style="width: 100%; background: transparent; border: 1px solid var(--border-slate); font-size: 0.85rem;">
+      &larr; Cancel
     </button>
   </form>
 
@@ -138,73 +197,11 @@
 
 {% block extra_scripts %}
 <script>
-  let otpCountdownInterval = null;
-
-  function startOtpCountdown(seconds = 60) {
-    const resendBtn = document.getElementById("btn-resend-otp");
-    if (!resendBtn) return;
-
-    if (otpCountdownInterval) {
-      clearInterval(otpCountdownInterval);
-    }
-
-    let remaining = seconds;
-    resendBtn.disabled = true;
-    resendBtn.style.opacity = "0.65";
-    resendBtn.style.cursor = "not-allowed";
-    resendBtn.textContent = `Resend Code in ${remaining}s`;
-
-    otpCountdownInterval = setInterval(() => {
-      remaining -= 1;
-      if (remaining > 0) {
-        resendBtn.textContent = `Resend Code in ${remaining}s`;
-      } else {
-        clearInterval(otpCountdownInterval);
-        otpCountdownInterval = null;
-        resendBtn.disabled = false;
-        resendBtn.style.opacity = "1";
-        resendBtn.style.cursor = "pointer";
-        resendBtn.textContent = "Resend Verification Code";
-      }
-    }, 1000);
-  }
-
-  async function resendOtpCode() {
-    if (!pendingRegistrationPayload) return;
-    clearErrors();
-
-    const resendBtn = document.getElementById("btn-resend-otp");
-    resendBtn.disabled = true;
-    resendBtn.textContent = "Sending new code...";
-
-    try {
-      const res = await fetch("/api/v1/auth/register/request-otp/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
-        body: JSON.stringify(pendingRegistrationPayload)
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        document.getElementById("otp-code-input").value = "";
-        showFeedback("A new 6-digit verification code has been sent to your email.", false);
-        startOtpCountdown(data.retry_after || 60);
-      } else if (res.status === 429) {
-        showFeedback(data.detail || "Please wait before requesting another code.", true);
-        startOtpCountdown(data.retry_after || 60);
-      } else {
-        showFeedback(data.detail || "Unable to resend verification code.", true);
-        resendBtn.disabled = false;
-        resendBtn.textContent = "Resend Verification Code";
-      }
-    } catch (err) {
-      showFeedback("Network error while resending OTP.", true);
-      resendBtn.disabled = false;
-      resendBtn.textContent = "Resend Verification Code";
-    }
-  }
-
   let pendingRegistrationPayload = null;
+  let pendingResetEmail = "";
+  let otpCountdownInterval = null;
+  let resetCountdownInterval = null;
+
   function getCookie(name) {
     let cookieValue = null;
     if (document.cookie && document.cookie !== "") {
@@ -220,17 +217,17 @@
     return cookieValue;
   }
 
-  // Live Password Strength Indicator
-  const pwdInput = document.getElementById("auth-password");
-  if (pwdInput) {
-    pwdInput.addEventListener("input", () => {
-      const val = pwdInput.value;
+  function bindPasswordRuleTracker(inputId, prefix) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    input.addEventListener("input", () => {
+      const val = input.value;
       const rules = {
-        "rule-len": val.length >= 8,
-        "rule-up": /[A-Z]/.test(val),
-        "rule-low": /[a-z]/.test(val),
-        "rule-num": /\d/.test(val),
-        "rule-spc": /[!@#$%^&*(),.?":{}|<>]/.test(val),
+        [`${prefix}len`]: val.length >= 8,
+        [`${prefix}up`]: /[A-Z]/.test(val),
+        [`${prefix}low`]: /[a-z]/.test(val),
+        [`${prefix}num`]: /\d/.test(val),
+        [`${prefix}spc`]: /[!@#$%^&*(),.?":{}|<>]/.test(val),
       };
       for (const [id, passed] of Object.entries(rules)) {
         const el = document.getElementById(id);
@@ -238,6 +235,9 @@
       }
     });
   }
+
+  bindPasswordRuleTracker("auth-password", "rule-");
+  bindPasswordRuleTracker("reset-new-password", "reset-rule-");
 
   function showFeedback(message, isError = true) {
     const fb = document.getElementById("form-feedback");
@@ -265,25 +265,14 @@
 
   function toggleAuthMode(mode) {
     clearErrors();
-    const loginForm = document.getElementById("login-form");
-    const regForm = document.getElementById("registration-form");
-    const otpForm = document.getElementById("otp-verification-form");
-    const tabLogin = document.getElementById("tab-login");
-    const tabReg = document.getElementById("tab-register");
+    document.getElementById("login-form").style.display = (mode === "login") ? "block" : "none";
+    document.getElementById("registration-form").style.display = (mode === "register") ? "block" : "none";
+    document.getElementById("otp-verification-form").style.display = "none";
+    document.getElementById("forgot-password-form").style.display = (mode === "forgot") ? "block" : "none";
+    document.getElementById("reset-confirm-form").style.display = "none";
 
-    otpForm.style.display = "none";
-
-    if (mode === "login") {
-      loginForm.style.display = "block";
-      regForm.style.display = "none";
-      tabLogin.style.borderBottom = "2px solid var(--primary-deep)";
-      tabReg.style.borderBottom = "none";
-    } else {
-      loginForm.style.display = "none";
-      regForm.style.display = "block";
-      tabReg.style.borderBottom = "2px solid var(--primary-deep)";
-      tabLogin.style.borderBottom = "none";
-    }
+    document.getElementById("tab-login").style.borderBottom = (mode === "login" || mode === "forgot") ? "2px solid var(--primary-deep)" : "none";
+    document.getElementById("tab-register").style.borderBottom = (mode === "register") ? "2px solid var(--primary-deep)" : "none";
   }
 
   function handleRoleFieldToggles(role) {
@@ -291,7 +280,6 @@
     document.getElementById("patient-referral-fields").style.display = (role === "PATIENT" || role === "CAREGIVER") ? "block" : "none";
   }
 
-  // Handle URL parameters (?mode=register&role=doctor)
   (function initFromQueryParams() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("mode") === "register") {
@@ -304,6 +292,58 @@
       handleRoleFieldToggles(roleParam);
     }
   })();
+
+  function startOtpCountdown(seconds = 20) {
+    const resendBtn = document.getElementById("btn-resend-otp");
+    if (!resendBtn) return;
+    if (otpCountdownInterval) clearInterval(otpCountdownInterval);
+
+    let remaining = seconds;
+    resendBtn.disabled = true;
+    resendBtn.style.opacity = "0.65";
+    resendBtn.style.cursor = "not-allowed";
+    resendBtn.textContent = `Resend Code in ${remaining}s`;
+
+    otpCountdownInterval = setInterval(() => {
+      remaining -= 1;
+      if (remaining > 0) {
+        resendBtn.textContent = `Resend Code in ${remaining}s`;
+      } else {
+        clearInterval(otpCountdownInterval);
+        otpCountdownInterval = null;
+        resendBtn.disabled = false;
+        resendBtn.style.opacity = "1";
+        resendBtn.style.cursor = "pointer";
+        resendBtn.textContent = "Resend Verification Code";
+      }
+    }, 1000);
+  }
+
+  function startResetCountdown(seconds = 20) {
+    const btn = document.getElementById("btn-resend-reset-otp");
+    if (!btn) return;
+    if (resetCountdownInterval) clearInterval(resetCountdownInterval);
+
+    let remaining = seconds;
+    btn.disabled = true;
+    btn.style.opacity = "0.65";
+    btn.style.cursor = "not-allowed";
+    btn.textContent = `Resend Code in ${remaining}s`;
+
+    resetCountdownInterval = setInterval(() => {
+      remaining -= 1;
+      if (remaining > 0) {
+        btn.textContent = `Resend Code in ${remaining}s`;
+      } else {
+        clearInterval(resetCountdownInterval);
+        resetCountdownInterval = null;
+        btn.disabled = false;
+        btn.style.opacity = "1";
+        btn.style.cursor = "pointer";
+        btn.textContent = "Resend Reset Code";
+      }
+    }, 1000);
+  }
 
   // Login Handler
   document.getElementById("login-form").addEventListener("submit", async (e) => {
@@ -327,7 +367,7 @@
     }
   });
 
-  // Step 1: Validate Registration & Request Email OTP
+  // Registration Step 1: Validate & Request OTP
   document.getElementById("registration-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     clearErrors();
@@ -364,7 +404,7 @@
         form.style.display = "none";
         document.getElementById("otp-verification-form").style.display = "block";
         showFeedback("Verification code sent to your email.", false);
-        startOtpCountdown(data.retry_after || 60);
+        startOtpCountdown(data.retry_after || 20);
       } else {
         highlightFieldErrors(data, form);
       }
@@ -376,7 +416,42 @@
     }
   });
 
-  // Step 2: Verify OTP & Finalize User Creation
+  async function resendOtpCode() {
+    if (!pendingRegistrationPayload) return;
+    clearErrors();
+
+    const resendBtn = document.getElementById("btn-resend-otp");
+    resendBtn.disabled = true;
+    resendBtn.textContent = "Sending new code...";
+
+    try {
+      const res = await fetch("/api/v1/auth/register/request-otp/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
+        body: JSON.stringify(pendingRegistrationPayload)
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById("otp-code-input").value = "";
+        showFeedback("A new 6-digit verification code has been sent to your email.", false);
+        startOtpCountdown(data.retry_after || 20);
+      } else if (res.status === 429) {
+        showFeedback(data.detail || "Please wait before requesting another code.", true);
+        startOtpCountdown(data.retry_after || 20);
+      } else {
+        showFeedback(data.detail || "Unable to resend verification code.", true);
+        resendBtn.disabled = false;
+        resendBtn.textContent = "Resend Verification Code";
+      }
+    } catch (err) {
+      showFeedback("Network error while resending OTP.", true);
+      resendBtn.disabled = false;
+      resendBtn.textContent = "Resend Verification Code";
+    }
+  }
+
+  // Registration Step 2: Verify OTP & Create User
   document.getElementById("otp-verification-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     clearErrors();
@@ -399,7 +474,7 @@
       const data = await res.json();
       if (res.ok) {
         showFeedback("Account verified and created! Redirecting...", false);
-        setTimeout(() => { window.location.href = "/dashboard/"; }, 1000);
+        setTimeout(() => { window.location.href = data.redirect_url || "/dashboard/"; }, 1000);
       } else {
         otpInput.classList.add("input-error");
         showFeedback(data.detail || "Invalid or expired OTP code.", true);
@@ -421,5 +496,99 @@
     document.getElementById("otp-verification-form").style.display = "none";
     document.getElementById("registration-form").style.display = "block";
   }
+
+  // Forgot Password Step 1: Request Reset OTP
+  document.getElementById("forgot-password-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearErrors();
+    const email = document.getElementById("reset-email-input").value.trim().toLowerCase();
+    const btn = document.getElementById("btn-send-reset-otp");
+
+    btn.disabled = true;
+    btn.textContent = "Sending reset code...";
+
+    try {
+      const res = await fetch("/api/v1/auth/password-reset/request-otp/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+
+      if (res.ok || res.status === 429) {
+        pendingResetEmail = email;
+        document.getElementById("reset-target-email").textContent = email;
+        document.getElementById("forgot-password-form").style.display = "none";
+        document.getElementById("reset-confirm-form").style.display = "block";
+        showFeedback(data.detail, !res.ok);
+        startResetCountdown(data.retry_after || 20);
+      } else {
+        showFeedback(data.detail || "Unable to process request.", true);
+      }
+    } catch (err) {
+      showFeedback("Network error while requesting reset code.", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Send Reset Code";
+    }
+  });
+
+  async function resendResetOtp() {
+    if (!pendingResetEmail) return;
+    clearErrors();
+    const btn = document.getElementById("btn-resend-reset-otp");
+    btn.disabled = true;
+    btn.textContent = "Sending...";
+
+    try {
+      const res = await fetch("/api/v1/auth/password-reset/request-otp/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
+        body: JSON.stringify({ email: pendingResetEmail })
+      });
+      const data = await res.json();
+      showFeedback(data.detail, !res.ok);
+      startResetCountdown(data.retry_after || 20);
+    } catch (err) {
+      showFeedback("Network error while resending code.", true);
+      btn.disabled = false;
+      btn.textContent = "Resend Reset Code";
+    }
+  }
+
+  // Forgot Password Step 2: Confirm OTP & Save New Password
+  document.getElementById("reset-confirm-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearErrors();
+    const btn = document.getElementById("btn-confirm-reset");
+    const otp = document.getElementById("reset-otp-input").value.trim();
+    const new_password = document.getElementById("reset-new-password").value;
+    const confirm_password = document.getElementById("reset-confirm-password").value;
+
+    btn.disabled = true;
+    btn.textContent = "Updating password...";
+
+    try {
+      const res = await fetch("/api/v1/auth/password-reset/confirm/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
+        body: JSON.stringify({ email: pendingResetEmail, otp, new_password, confirm_password })
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        showFeedback(data.detail || "Password updated! Redirecting...", false);
+        setTimeout(() => { window.location.href = "/dashboard/"; }, 1000);
+      } else {
+        const msg = data.detail || Object.values(data).flat().join(" ");
+        showFeedback(msg || "Could not reset password.", true);
+      }
+    } catch (err) {
+      showFeedback("Network error while resetting password.", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Reset Password & Sign In";
+    }
+  });
 </script>
 {% endblock %}
