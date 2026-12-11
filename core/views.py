@@ -22,34 +22,28 @@ from rest_framework.response import Response
 from django.db import transaction, DatabaseError
 from django.utils.dateparse import parse_datetime
 import uuid
-from .models import User,ServiceCategory, AssessmentTitles,CareRequest,CareGiverProfile,Expiry, DoctorProfile,CompanionshipScheduler, PatientProfile, LabService, Order, ReferralLedger,AssessmentForm
+from .models import User, ServiceCategory, AssessmentTitles, CareRequest, CareGiverProfile, Expiry, DoctorProfile, CompanionshipScheduler, PatientProfile, LabService, Order, ReferralLedger, AssessmentForm
 from .serializers import (
     UserRegistrationSerializer, LabServiceSerializer, OrderSerializer,
     DoctorOnboardPatientSerializer, ReferralLedgerSerializer, CompanionshipSchedulerSerializer,
     CareRequestSerializer
 )
 from django.http import HttpResponse
-from datetime import date, timedelta
-from .permissions import IsInternalStaff, IsDoctorOwner, IsCareGiverOwner,IsPatientOwner, DocumentAccessPermission
+from datetime import date, timedelta, time as dtime
+from .permissions import IsInternalStaff, IsDoctorOwner, IsCareGiverOwner, IsPatientOwner, DocumentAccessPermission
 from labcare import settings
 from .models import GlobalDoctorInquiry, CareGiverProfile
 from core import models 
-from django.views.decorators.csrf import ensure_csrf_cookie
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render
-#from .constants import CARE_SERVICES_CATALOG
 import time
 import random
+from decimal import Decimal
 from django.core.cache import cache
 from django.core.mail import send_mail
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 
-
 OTP_COOLDOWN_SECONDS = 20
-
-
-
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
@@ -58,7 +52,6 @@ def request_password_reset_otp(request):
     if not email:
         return Response({"email": ["Please enter your registered email address."]}, status=status.HTTP_400_BAD_REQUEST)
 
-    # 1. Enforce 60-second resend cooldown
     cooldown_expires_at = cache.get(f"pwd_reset_cooldown_{email}")
     if cooldown_expires_at:
         remaining = max(1, int(cooldown_expires_at - time.time()))
@@ -70,7 +63,6 @@ def request_password_reset_otp(request):
             status=status.HTTP_429_TOO_MANY_REQUESTS,
         )
 
-    # Set cooldown regardless so attackers can't spam or enumerate emails
     cache.set(f"pwd_reset_cooldown_{email}", time.time() + OTP_COOLDOWN_SECONDS, timeout=OTP_COOLDOWN_SECONDS)
 
     user = User.objects.filter(email__iexact=email).first()
@@ -131,19 +123,16 @@ def confirm_password_reset_otp(request):
     if not user:
         return Response({"detail": "Account not found."}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Validate against Django's password rules
     try:
         validate_password(new_password, user=user)
     except ValidationError as exc:
         return Response({"new_password": list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Update password & mark verified if they completed email OTP
     user.set_password(new_password)
     if not user.is_verified:
         user.is_verified = True
     user.save(update_fields=["password", "is_verified"])
 
-    # Clear OTP cache & any django-axes lockout on this user
     cache.delete(f"pwd_reset_otp_{email}")
     cache.delete(f"pwd_reset_cooldown_{email}")
     try:
@@ -158,12 +147,12 @@ def confirm_password_reset_otp(request):
         status=status.HTTP_200_OK,
     )
 
+
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def request_registration_otp(request):
     email = request.data.get("email", "").strip().lower()
 
-    # 1. Check 60-second resend cooldown before running validation or sending email
     if email:
         cooldown_expires_at = cache.get(f"reg_otp_cooldown_{email}")
         if cooldown_expires_at:
@@ -176,7 +165,6 @@ def request_registration_otp(request):
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
-    # 2. Run full serializer validation
     serializer = UserRegistrationSerializer(data=request.data)
     errors = {}
     if not serializer.is_valid():
@@ -198,12 +186,10 @@ def request_registration_otp(request):
     if errors:
         return Response(errors, status=status.HTTP_400_BAD_REQUEST)
 
-    # 3. Generate new 6-digit OTP (10-minute validity) & set 60-second cooldown
     otp_code = f"{random.randint(100000, 999999)}"
     cache.set(f"reg_otp_{email}", otp_code, timeout=600)
     cache.set(f"reg_otp_cooldown_{email}", time.time() + OTP_COOLDOWN_SECONDS, timeout=OTP_COOLDOWN_SECONDS)
 
-    # 4. Dispatch email
     try:
         send_mail(
             subject="Your MedRoute Verification Code",
@@ -213,7 +199,6 @@ def request_registration_otp(request):
             fail_silently=False,
         )
     except Exception as e:
-        # Clear cooldown if email delivery failed so the user can retry immediately
         cache.delete(f"reg_otp_cooldown_{email}")
         return Response(
             {"detail": f"Could not send verification email: {str(e)}"},
@@ -258,7 +243,6 @@ def verify_registration_otp(request):
         cache.delete(f"reg_otp_{email}")
         cache.delete(f"reg_otp_cooldown_{email}")
 
-        # Explicitly pass backend so django-axes / multi-backend auth does not raise ValueError
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         return Response(
             {
@@ -274,9 +258,6 @@ def verify_registration_otp(request):
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
-# -------------------------------------------------------------
-# Frontend Page Views
-# -------------------------------------------------------------
 
 def payment_checkout_view(request, order_id):
     order = get_object_or_404(Order, id=order_id)
@@ -296,13 +277,13 @@ def index_view(request):
     return render(request, "index.html", {"services": services})
 
 def home_view(request):
-        return render(request, 'home.html')
+    return render(request, 'home.html')
 
 def auth_view(request):
     return render(request, "auth.html")
 
 def connectcare_view(request):
-    return render (request, 'contactus.html')
+    return render(request, 'contactus.html')
 
 def internal_login_view(request):
     return render(request, "internal_login.html")
@@ -321,6 +302,25 @@ def info_view(request):
             care_request = CareRequest.objects.filter(patient=patient).prefetch_related("assessments__title").order_by("-created_at").first()
     return render(request, "info.html", {"care_request": care_request})
 
+@login_required
+def display_bonus_views(request):
+    user = request.user
+    bonus_records = []
+    total_bonus = Decimal("0.00")
+
+    if hasattr(user, "doctor_profile") and user.doctor_profile:
+        bonus_records = ReferralLedger.objects.filter(doctor=user.doctor_profile).select_related("order")
+        total_bonus = sum((record.calculate_bonus for record in bonus_records), Decimal("0.00"))
+        
+    elif hasattr(user, "patient_profile") and user.patient_profile:
+        bonus_records = ReferralLedger.objects.filter(order__patient=user.patient_profile).select_related("order")
+        total_bonus = sum((record.calculate_bonus for record in bonus_records), Decimal("0.00"))    
+
+    context = {
+        "bonus_records": bonus_records,
+        "total_bonus": total_bonus,
+    }
+    return render(request, "bonus.html", context)    
 
 def dashboard_dispatcher(request):
     if not request.user.is_authenticated:
@@ -335,7 +335,6 @@ def dashboard_dispatcher(request):
         return redirect("/mzee/mzima/")
     return redirect("index-page")
 
-from django.http import HttpResponse
 
 def robots_txt(request):
     lines = [
@@ -355,9 +354,7 @@ def robots_txt(request):
     ]
     return HttpResponse("\n".join(lines), content_type="text/plain")
 
-# -------------------------------------------------------------
-# Authentication Endpoints
-# -------------------------------------------------------------
+
 class PublicRegisterAPIView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = UserRegistrationSerializer
@@ -397,7 +394,6 @@ class SessionLoginAPIView(views.APIView):
 
 
 class InternalSecureLoginAPIView(views.APIView):
-    """Restricted login route accessible only at unadvertised endpoints."""
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
@@ -418,9 +414,6 @@ class SessionLogoutAPIView(views.APIView):
         return Response({"message": "Session invalidated."})
 
 
-# -------------------------------------------------------------
-# Core Domain Functionality
-# -------------------------------------------------------------
 class PublicCatalogAPIView(generics.ListAPIView):
     serializer_class = LabServiceSerializer
     permission_classes = [permissions.AllowAny]
@@ -433,6 +426,7 @@ class PublicCatalogAPIView(generics.ListAPIView):
         elif service_type == "LAB_TEST":
             return qs.filter(category__category_type=ServiceCategory.CategoryType.LAB_TEST)
         return qs
+
 
 class DoctorOnboardPatientAPIView(views.APIView):
     permission_classes = [IsDoctorOwner]
@@ -484,7 +478,6 @@ class DoctorOnboardPatientAPIView(views.APIView):
         }, status=status.HTTP_201_CREATED)
 
 
-
 class OrderListCreateAPIView(generics.ListCreateAPIView):
     serializer_class = OrderSerializer
 
@@ -516,7 +509,6 @@ class OrderListCreateAPIView(generics.ListCreateAPIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # 1. Doctor placing order for patient
         if user.is_doctor():
             patient_id = request.data.get("patient_id")
             if not patient_id:
@@ -527,7 +519,6 @@ class OrderListCreateAPIView(generics.ListCreateAPIView):
                 return Response({"patient_id": ["Invalid patient selected."]}, status=status.HTTP_400_BAD_REQUEST)
             ordering_doctor = user.doctor_profile
 
-        # 2. Patient self-booking
         elif user.is_patient():
             patient, _ = PatientProfile.objects.get_or_create(user=user)
             ordering_doctor = patient.primary_doctor
@@ -535,7 +526,6 @@ class OrderListCreateAPIView(generics.ListCreateAPIView):
         else:
             return Response({"detail": "Unauthorized role for intake creation."}, status=status.HTTP_403_FORBIDDEN)
 
-        # Expiry is automatically created inside Order.save()
         order = Order.objects.create(
             patient=patient,
             ordering_doctor=ordering_doctor,
@@ -579,7 +569,6 @@ class SecureDocumentDownloadView(views.APIView):
         )
 
 
-#---doctors managed patients--@
 class DoctorMyPatientsAPIView(views.APIView):
     permission_classes = [IsDoctorOwner]
 
@@ -614,22 +603,18 @@ class DoctorMyPatientsAPIView(views.APIView):
 
         return Response(data)
     
-    # --- Doctor Patient Management Endpoints ---
+
 class DoctorPatientDetailAPIView(views.APIView):
-    """Allows doctors to view or unlink/remove a patient from their roster."""
     permission_classes = [IsDoctorOwner]
 
     def delete(self, request, patient_id):
         patient = get_object_or_404(
             PatientProfile, id=patient_id, primary_doctor=request.user.doctor_profile
         )
-        # Soft-archive so historical orders and referral ledger records remain intact
         patient.is_archived_by_doctor = True
         patient.save(update_fields=["is_archived_by_doctor"])
         return Response({"message": "Patient successfully removed from your active roster."})
 
-
-# --- Patient Payment & Referral Profile View ---
 
 class PatientProfileDetailAPIView(views.APIView):
     permission_classes = [IsPatientOwner]
@@ -644,11 +629,7 @@ class PatientProfileDetailAPIView(views.APIView):
         })
 
 
-
-
-
 class GlobalDoctorDirectoryAPIView(views.APIView):
-    """Public read-only directory endpoint for verified global doctors with parameter filtering."""
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
@@ -696,7 +677,6 @@ class GlobalDoctorDirectoryAPIView(views.APIView):
 
 
 class GlobalDoctorInquiryCreateAPIView(views.APIView):
-    """Collects patient contact details to initiate team callback."""
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, doctor_id):
@@ -725,8 +705,6 @@ class GlobalDoctorInquiryCreateAPIView(views.APIView):
 
 
 def global_doctor_directory_page(request):
-    """Renders the LinkedIn-style Global Doctor Directory."""
-    # Pre-extract distinct specialties and countries for the filter dropdowns
     specialties = (
         DoctorProfile.objects.filter(is_verified_global=True)
         .exclude(specialty="")
@@ -746,7 +724,6 @@ def global_doctor_directory_page(request):
 
 
 class PatientGlobalInquiriesAPIView(views.APIView):
-    """Returns all global doctor connections made by the authenticated patient."""
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
@@ -775,7 +752,6 @@ class PatientGlobalInquiriesAPIView(views.APIView):
 
 
 class DoctorGlobalInquiriesAPIView(views.APIView):
-    """Returns all international patient connections for a global doctor."""
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
@@ -805,15 +781,16 @@ class DoctorGlobalInquiriesAPIView(views.APIView):
         ]
         return Response({"is_global": True, "inquiries": data})
 
+
 class CareGiverMyPatientsAPIView(views.APIView):
-    permission_classes= [IsCareGiverOwner]
+    permission_classes = [IsCareGiverOwner]
 
     def get(self, request):
         caregiver, _ = CareGiverProfile.objects.get_or_create(user=request.user)
         patients = (
             PatientProfile.objects.filter(
-                caregiver = caregiver,
-                archived_by_caregiver = False
+                caregiver=caregiver,
+                archived_by_caregiver=False
             )
             .select_related("user")
             .prefetch_related("orders")
@@ -822,7 +799,7 @@ class CareGiverMyPatientsAPIView(views.APIView):
 
         data = []
         for p in patients:
-            orders = p.orders.objects.get_all()
+            orders = p.orders.all()
             data.append({
                 "id": str(p.id),
                 "full_name": p.user.get_full_name() or p.user.username,
@@ -835,27 +812,23 @@ class CareGiverMyPatientsAPIView(views.APIView):
                 "total_orders": orders.count(),
                 "pending_orders": orders.filter(status__in=[Order.Status.PENDING]).count(),
                 "completed_orders": orders.filter(status=Order.Status.COMPLETED).count(),
-                })
+            })
         return Response(data)
 
-class CareGiverPatientDetailAPIView(views.APIView):
-    permissions_classes= [IsCareGiverOwner]
 
-    def delete(self, request, patient_id ):
-        patient = request.object_or_404(
-            PatientProfile, id = patient_id, caregiver= request.user.caregiver_profile
+class CareGiverPatientDetailAPIView(views.APIView):
+    permission_classes = [IsCareGiverOwner]
+
+    def delete(self, request, patient_id):
+        patient = get_object_or_404(
+            PatientProfile, id=patient_id, caregiver=request.user.caregiver_profile
         )
-        patient.is_archavived_by_caregiver = True
+        patient.archived_by_caregiver = True
         patient.save(update_fields=["archived_by_caregiver"])
         return Response({"message": "Patient successfully removed from your active roster."})
-        
 
 
 def round_to_nearest_five_minutes(dt):
-    """
-    Rounds a datetime object to the nearest 5-minute boundary
-    and resets seconds and microseconds to 0.
-    """
     discard = timedelta(
         minutes=dt.minute % 5,
         seconds=dt.second,
@@ -871,8 +844,8 @@ class CareScheduleAPIView(generics.ListCreateAPIView):
     serializer_class = CompanionshipSchedulerSerializer
     permission_classes = [permissions.IsAuthenticated]
 
-    medroute_OPEN_HOUR = 6    # 06:00 AM
-    medroute_CLOSE_HOUR = 18  # 06:00 PM
+    medroute_OPEN_HOUR = 6
+    medroute_CLOSE_HOUR = 18
 
     def get_queryset(self):
         user = self.request.user
@@ -894,7 +867,6 @@ class CareScheduleAPIView(generics.ListCreateAPIView):
 
         patient, _ = PatientProfile.objects.get_or_create(user=user)
 
-        # Support both 'services_id' and 'start_date' / 'start_time' keys
         services_id = request.data.get("services_id")
         start_date_raw = request.data.get("start_date") or request.data.get("start_time")
 
@@ -913,28 +885,21 @@ class CareScheduleAPIView(generics.ListCreateAPIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Ensure datetime is timezone-aware
         if timezone.is_naive(start_date):
             start_date = timezone.make_aware(start_date, timezone.get_current_timezone())
 
-        # Convert to configured local time
         local_start = timezone.localtime(start_date)
-
-        # Round to the nearest 5 minutes (e.g., 09:23 -> 09:25)
         local_start = round_to_nearest_five_minutes(local_start)
 
-        # Prevent past bookings
         if local_start < timezone.now():
             return Response(
                 {"detail": "Session bookings cannot be scheduled in the past."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Set session duration (60 minutes default instead of 720 minutes / 12 hours)
         session_duration = getattr(services, "duration_minutes", 60)
         local_end = local_start + timedelta(minutes=session_duration)
 
-        # Check operating hours window (06:00 AM - 06:00 PM)
         is_before_open = local_start.hour < self.medroute_OPEN_HOUR
         is_after_close = (local_end.hour > self.medroute_CLOSE_HOUR) or (
             local_end.hour == self.medroute_CLOSE_HOUR and local_end.minute > 0
@@ -952,7 +917,6 @@ class CareScheduleAPIView(generics.ListCreateAPIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Save normalized time back
         start_date = local_start
         end_date = local_end
 
@@ -965,11 +929,9 @@ class CareScheduleAPIView(generics.ListCreateAPIView):
 
             caregiver = None
 
-            # 1. Preferred caregiver
             if patient.caregiver and patient.caregiver.id not in busy_caregiver_ids and patient.caregiver.user.is_active:
                 caregiver = patient.caregiver
 
-            # 2. Any active verified caregiver
             if not caregiver:
                 caregiver = (
                     CareGiverProfile.objects
@@ -978,7 +940,6 @@ class CareScheduleAPIView(generics.ListCreateAPIView):
                     .first()
                 )
 
-            # 3. Fallback: Any active caregiver
             if not caregiver:
                 caregiver = (
                     CareGiverProfile.objects
@@ -1019,8 +980,9 @@ class CareScheduleAPIView(generics.ListCreateAPIView):
         serializer = self.get_serializer(schedule)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
+
 class AboutUsAPIView(views.APIView):
-    permission_classes=[permissions.AllowAny]
+    permission_classes = [permissions.AllowAny]
 
     def count(self, request):
         error_message = None
@@ -1029,14 +991,11 @@ class AboutUsAPIView(views.APIView):
         
         try:
             if active_services.exists():
-               active_services 
-               number_services = LabService.objects.count()
+                number_services = LabService.objects.count()
             else:
-               number_services
-               error_message = "failed to load services"
+                error_message = "failed to load services"
         except DatabaseError:
-        # This catches database crashes, connection timeouts, or missing tables
-           error_message = "Services failed to load due to a system error. Please try again later."
+            error_message = "Services failed to load due to a system error. Please try again later."
 
         context = {
             'services': active_services,
@@ -1044,12 +1003,11 @@ class AboutUsAPIView(views.APIView):
         }
         return render(request, 'aboutus.html', context)
 
+
 class ConnectCaregiverAPIView(APIView):
-    """Processes the unified JSON payload from Vanilla JS."""
     permission_classes = [permissions.IsAuthenticated]
 
     def handle_exception(self, exc):
-        # Intercept 401/403 to provide the frontend with the explicit auth redirect URL
         response = super().handle_exception(exc)
         if response.status_code in [status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN]:
             response.data = {
@@ -1059,7 +1017,6 @@ class ConnectCaregiverAPIView(APIView):
         return response
 
     def post(self, request):
-        # Guarantee PatientProfile exists before serializer creation
         PatientProfile.objects.get_or_create(user=request.user)
 
         serializer = CareRequestSerializer(
@@ -1078,17 +1035,15 @@ class ConnectCaregiverAPIView(APIView):
                 },
                 status=status.HTTP_201_CREATED
             )
-        print(f"CareRequest Validation Errors: {serializer.errors}")
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+
 class InitiateMpesaPaymentAPIView(APIView):
-    """Triggers the STK PIN prompt on the patient's phone."""
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, order_id):
         order = get_object_or_404(Order, id=order_id)
         
-        # Pull phone number provided in request body or fallback to user profile
         phone = request.data.get("phone")
         if not phone:
             phone = getattr(order.patient.user, "phone", None) or getattr(order.patient.user, "patient_phone", None)
@@ -1107,7 +1062,6 @@ class InitiateMpesaPaymentAPIView(APIView):
         )
 
         if success:
-            # Store CheckoutRequestID on the order so the callback can find it
             order.mpesa_checkout_id = response_data.get("CheckoutRequestID")
             order.save(update_fields=["mpesa_checkout_id"])
             return Response({
@@ -1120,10 +1074,6 @@ class InitiateMpesaPaymentAPIView(APIView):
 
 @method_decorator(csrf_exempt, name="dispatch")
 class MpesaCallbackWebhookView(APIView):
-    """
-    Safaricom calls this public webhook asynchronously as soon as the client 
-    enters their PIN (or cancels) on their handset.
-    """
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
@@ -1133,34 +1083,25 @@ class MpesaCallbackWebhookView(APIView):
             result_code = stk_callback.get("ResultCode")
             checkout_id = stk_callback.get("CheckoutRequestID")
 
-            # Locate the order awaiting this callback
             order = Order.objects.filter(mpesa_checkout_id=checkout_id).first()
             if not order:
-                # Acknowledge Safaricom even if order is missing to stop retry storms
                 return Response({"ResultCode": 0, "ResultDesc": "Accepted"}, status=status.HTTP_200_OK)
 
             if result_code == 0:
-                # 0 indicates Successful payment
                 items = stk_callback.get("CallbackMetadata", {}).get("Item", [])
                 receipt_number = next((i.get("Value") for i in items if i.get("Name") == "MpesaReceiptNumber"), "")
                 
-                # Update order to triggers the post_save signals (emails, ledger updates, etc.)
                 order.is_paid = True
                 order.status = Order.Status.COMPLETED
                 order.payment_reference = receipt_number
                 order.save()
-            else:
-                # User cancelled (e.g., ResultCode 1032) or insufficient balance
-                print(f"M-Pesa payment failed or cancelled: {stk_callback.get('ResultDesc')}")
 
             return Response({"ResultCode": 0, "ResultDesc": "Success"}, status=status.HTTP_200_OK)
         except Exception as e:
-            print(f"Error handling M-Pesa Callback: {e}")
             return Response({"ResultCode": 0, "ResultDesc": "Error handled"}, status=status.HTTP_200_OK)
 
 
 class CheckPaymentStatusAPIView(APIView):
-    """Polled by frontend to check if the webhook has marked the order as paid."""
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, order_id):
@@ -1170,27 +1111,7 @@ class CheckPaymentStatusAPIView(APIView):
             "status": order.status,
             "payment_reference": getattr(order, "payment_reference", "")
         })    
-    
 
-class ReferralLedgerAPIView(generics.ListAPIView):
-    serializer_class = ReferralLedgerSerializer
-    permission_classes = [permissions.IsAuthenticated]
-
-    def calculate_bonus(self, request):
-        bonus = get_object_or_404(ReferralLedger, id=id)
-        anount = bonus.bonus_amount
-        totals = bonus.order_amount_snapshot
-        percentage = bonus.allocated_percentage
-
-        bonus_amount = totals * percentage/100
-        context = {
-            "bonus": bonus,
-            "rebate": bonus_amount,
-            "percentage": percentage
-        }
-
-        return bonus 
-        
 
 class AssessmentCatalogAPIView(APIView):
     permission_classes = [permissions.AllowAny]

@@ -268,12 +268,13 @@ class ReferralLedger(models.Model):
     allocated_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=0.05)
     bonus_amount = models.DecimalField(max_digits=10, decimal_places=2)
     accrued_timestamp = models.DateTimeField(auto_now_add=True)
-    
+
+    @property
     def calculate_bonus(self):
+        bonus_amount = (self.allocated_percentage / Decimal("100")) * self.order_amount_snapshot
         self.bonus_amount = bonus_amount
-        bonus_amount = self.allocated_percentage * self.order_amount_snapshot
         return bonus_amount
-        
+    
     class Meta:
         verbose_name_plural = "Referral Bonus Ledger"
         ordering = ["-accrued_timestamp"]

@@ -50,6 +50,7 @@ urlpatterns = [
     path("api/v1/auth/register/verify-otp/", views.verify_registration_otp, name='verify-otp'),
     path("api/v1/auth/password-reset/request-otp/", views.request_password_reset_otp, name="password-reset-request-otp"),
     path("api/v1/auth/password-reset/confirm/", views.confirm_password_reset_otp, name="password-reset-confirm"),
+    path("bonus/", views.display_bonus_views, name="bonus"),
 ]
 
 
