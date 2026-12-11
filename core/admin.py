@@ -63,12 +63,12 @@ class DoctorProfileAdmin(admin.ModelAdmin):
             doc.is_verified_global = True
             doc.save(update_fields=["is_verified_global"])
             send_mail(
-                subject="[LabCare Global] Your Medical Practice Profile Has Been Verified!",
+                subject="[Medroute Global] Your Medical Practice Profile Has Been Verified!",
                 message=(
                     f"Dear Dr. {doc.user.last_name},\n\n"
                     f"Our administrative review team has verified your credentials and license.\n"
                     f"Your profile is now live on our Global Specialist Directory.\n\n"
-                    f"LabCare Global Review Board"
+                    f"Medroute Global Review Board"
                 ),
                 from_email=settings.DEFAULT_FROM_EMAIL,
                 recipient_list=[doc.user.email],
@@ -142,12 +142,12 @@ class CareGiverProfileAdmin(admin.ModelAdmin):
                 cg.is_verified = True
                 
                 send_mail(
-                    subject="[LabCare Global] Your Medical Practice Profile Has Been Verified!",
+                    subject="[Medroute Global] Your Medical Practice Profile Has Been Verified!",
                     message=(
                         f"Dear Dr. {cg.user.last_name},\n\n"
                         f"Our administrative review team has verified your credentials and license.\n"
                         f"Your profile is now live on our Global Specialist Directory.\n\n"
-                        f"LabCare Global Review Board"
+                        f"Medroute Global Review Board"
                     ),
                     from_email=settings.DEFAULT_FROM_EMAIL,
                     recipient_list=[cg.user.email],

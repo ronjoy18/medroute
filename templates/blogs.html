@@ -281,10 +281,10 @@
           Need Trusted Dementia or Home-Based Care Support?
         </strong>
         <span style="font-size: 0.9rem; color: #475569;">
-          Speak with our care coordination team for a personalized home care plan within 24 hours.
+          <a href="{% url 'motive-care'%}">Speak with our care coordination team for a personalized home care plan within 24 hours.</a>
         </span>
       </div>
-      <a href="/connect-care-giver/" class="clinical-btn btn-teal" style="text-decoration: none; padding: 0.65rem 1.25rem; font-weight: 600;">
+      <a href="{% url 'motive-care'%}" class="clinical-btn btn-teal" style="text-decoration: none; padding: 0.65rem 1.25rem; font-weight: 600;">
         Arrange Home Care &rarr;
       </a>
     </div>
@@ -428,7 +428,7 @@
         <strong style="color: var(--primary-deep);">Coordinated Reception for Diaspora Families:</strong> Transparent onboarding, structured scheduling, and direct clinical updates for relatives coordinating care from abroad.
       </li>
       <li style="margin-bottom: 0.65rem;">
-        <strong style="color: var(--primary-deep);">Direct Specialist &amp; Lab Connections:</strong> Seamless access to <a href="/directory/doctors/" style="color: var(--secondary-teal); font-weight: 600;">verified specialist doctors</a> and <a href="/index/page/" style="color: var(--secondary-teal); font-weight: 600;">home laboratory sample collection</a> without exhausting hospital queues.
+        <strong style="color: var(--primary-deep);">Direct Specialist &amp; Lab Connections:</strong> Seamless access to <a href="/directory/doctors/" style="color: var(--secondary-teal); font-weight: 600;">verified specialist doctors</a> and <a href="/home-care-services-kenya/" style="color: var(--secondary-teal); font-weight: 600;">home laboratory sample collection</a> without exhausting hospital queues.
       </li>
     </ul>
 
@@ -439,8 +439,8 @@
       <p style="font-size: 0.95rem; margin-bottom: 1rem;">
         Need trusted home caregiving, post-surgery recovery support, or home diagnostic coordination in Nairobi and across Kenya? Connect with a vetted caregiver today.
       </p>
-      <a href="/connect-care-giver/" class="clinical-btn btn-teal" style="display: inline-block; text-decoration: none; padding: 0.65rem 1.25rem; font-weight: 600;">
-        Request a Home Caregiver &rarr;
+      <a href="{% url 'diaspora'%}" class="clinical-btn btn-teal" style="display: inline-block; text-decoration: none; padding: 0.65rem 1.25rem; font-weight: 600;">
+        Request a Home Caregiver while in diaspora &rarr;
       </a>
     </div>
   </article>
@@ -494,11 +494,11 @@
     </p>
 
     <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.25rem;">
-      <a href="/connect-care-giver/" class="clinical-btn btn-primary" style="text-decoration: none;">
+      <a href="{% url 'motive-care'%}" class="clinical-btn btn-primary" style="text-decoration: none;">
         Book Recovery Care &rarr;
       </a>
-      <a href="/index/page/" class="clinical-btn btn-outline" style="text-decoration: none;">
-        Browse Home Lab Tests
+      <a href="/home-care-services-kenya/" class="clinical-btn btn-outline" style="text-decoration: none;">
+        Brows more services
       </a>
     </div>
   </article>

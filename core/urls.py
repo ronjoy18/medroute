@@ -5,11 +5,12 @@ from . import views
 urlpatterns = [
     # Static Entry/Landing UI routes
     path("", views.home_view, name="home-page"),
-    path("index/page/", views.index_view, name="index-page"),
+    path("home-care-services-kenya/", views.index_view, name="index-page"),
     path("auth/", views.auth_view, name="auth-page"),
     path("portal/internal-auth/", views.internal_login_view, name="internal-auth-page"),
     path("dashboard/", views.dashboard_dispatcher, name="dashboard-dispatcher"),
-
+    path("home-based-caregiving-nairobi/", views.motiv_caregiving_view, name="motive-caregiving"),
+    path("diaspora_home_care_kenya/", views.disaspora_view, name="diaspora"),
     # REST Framework Endpoints
     path("api/v1/auth/register/", views.PublicRegisterAPIView.as_view(), name="api-register"),
     path("api/v1/auth/login/", views.SessionLoginAPIView.as_view(), name="api-login"),

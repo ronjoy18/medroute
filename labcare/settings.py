@@ -34,7 +34,7 @@ if SENTRY_DSN and not DEBUG:
         send_default_pii=False,
     )
 # Tell Django to trust the LiteSpeed/Apache SSL reverse proxy header
-SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'http')
 # Prevent cookies from being intercepted over plain HTTP
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
@@ -58,7 +58,7 @@ X_FRAME_OPTIONS = 'DENY'
 # Enforce HTTPS redirect
 SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=True, cast=bool)
 BASE_DIR = Path(__file__).resolve().parent.parent
-SECRET_KEY = "django-insecure-labcare-production-core-system-seed"
+SECRET_KEY = "django-insecure-Medroute-production-core-system-seed"
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # 1. Secret Key
@@ -73,15 +73,15 @@ ALLOWED_HOSTS = config('DJANGO_ALLOWED_HOSTS', cast=Csv())
 # 4. Database Configuration
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.mysql',
+        'ENGINE': 'django.db.backends.sqlite3',
         'NAME': config('DB_NAME'),
         'USER': config('DB_USER'),
         'PASSWORD': config('DB_PASSWORD'),
         'HOST': config('DB_HOST', default='localhost'),
         'PORT': config('DB_PORT', default='3306'),
         'OPTIONS': {
-            'charset': 'utf8mb4',
-            'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+            #'charset': 'utf8mb4',
+            #'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
         },
     }
 }

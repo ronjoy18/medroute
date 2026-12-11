@@ -262,6 +262,11 @@ def verify_registration_otp(request):
 def payment_checkout_view(request, order_id):
     order = get_object_or_404(Order, id=order_id)
     return render(request, "payment_checkout.html", {"order": order})
+def disaspora_view(request):
+    return render(request, 'diaspora_home_care_kenya.html')
+
+def motiv_caregiving_view(request):
+    return render (request, 'templates/home_based_caregiving_nairobi.html')
 
 def faq_view(request):
     return render(request, 'faq.html')
@@ -439,7 +444,7 @@ class DoctorOnboardPatientAPIView(views.APIView):
         if User.objects.filter(username=data["username"]).exists():
             return Response({"username": "Username already taken."}, status=status.HTTP_400_BAD_REQUEST)
 
-        temp_password = f"LabCare#{uuid.uuid4().hex[:8]}"
+        temp_password = f"Medroute#{uuid.uuid4().hex[:8]}"
         user = User.objects.create_user(
             username=data["username"],
             email=data["email"],

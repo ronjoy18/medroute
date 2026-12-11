@@ -6,13 +6,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <!-- Search Engine Title -->
-  <title>{% block title %}Medroute Errands | Home based caregiving in kenya and medica errands{% endblock %}</title>
+  <title>{% block title %}Medroute Errands | Home-Based Caregiving in Kenya{% endblock %}</title>
 
   <!-- Search Engine Snippet Description (150-160 characters recommended) -->
-  <meta name="description" content="{% block meta_description %}Medroute Errands provides trusted home caregiving, any kind of medical condition needing caregivers, critical conditions cargiving and assisted medical Errands such as dialysis across Nairobi and Kenya.{% endblock %}">
+  <meta name="description" content="{% block meta_description %}Trusted Home-based Caregiving , home nursing and medical errand services in Nairobi and across kenya.{% endblock %}">
 
   <!-- Canonical Link -->
-  <link rel="canonical" href="https://medrouterrands.com{{ request.path }}">
+  <link rel="canonical" href="{{ request.build_absolute_uri }}">
   
  <!-- Favicon and App Icons -->
   <link rel="icon" type="image/x-icon" href="{% static 'images/favicon.ico' %}">
@@ -151,7 +151,7 @@
     <div class="nav-actions">
       {% if request.user.is_authenticated %}
         <a href="{% url 'home-page' %}" class="clinical-btn btn-outline" style="padding: 4px 8px; font-size: 0.8rem;">🏠</a>
-        <button onclick="fetch('/api/v1/auth/logout/', {method:'POST', headers:{'X-CSRFToken':'{{ csrf_token }}'}}).then(()=>window.location.href= '/index/page/')" class="clinical-btn btn-primary" style="padding: 4px 10px; font-size: 0.8rem;">
+        <button onclick="fetch('/api/v1/auth/logout/', {method:'POST', headers:{'X-CSRFToken':'{{ csrf_token }}'}}).then(()=>window.location.href= '/home-care-services-kenya/')" class="clinical-btn btn-primary" style="padding: 4px 10px; font-size: 0.8rem;">
           Sign Out
         </button>
       {% else %}
